@@ -13,10 +13,6 @@ public abstract class Carta {
         this.raridade = raridade;
     }
 
-    public Carta(String nome, String codigo, Raridade raridade) {
-        this(null, nome, codigo, raridade);
-    }
-
     public abstract Double calcularPoderDuelo();
 
     public String exibirResumo() {

@@ -1,0 +1,15 @@
+INSERT INTO carta (tipo_carta, nome, codigo, raridade, nivel, ataque, defesa, atributo, tipo_magica, bonus_ataque, velocidade_spell) VALUES
+('MONSTRO', 'Dragão Branco de Olhos Azuis', 'LOB-001', 'ULTRA_RARA', 8, 3000, 2500, 'LUZ', NULL, NULL, NULL),
+('MONSTRO', 'Mago Negro', 'SDY-006', 'ULTRA_RARA', 7, 2500, 2100, 'TREVAS', NULL, NULL, NULL),
+('MONSTRO', 'Dragão Negro de Olhos Vermelhos', 'LOB-070', 'ULTRA_RARA', 7, 2400, 2000, 'TREVAS', NULL, NULL, NULL),
+('MONSTRO', 'Caveira Invocada', 'MRD-003', 'SUPER_RARA', 6, 2500, 1200, 'TREVAS', NULL, NULL, NULL),
+('MONSTRO', 'Cavaleiro Vorse', 'CT2-003', 'SUPER_RARA', 4, 1900, 1200, 'TREVAS', NULL, NULL, NULL),
+('MONSTRO', 'Gênio Místico da Lâmpada', 'SDD-002', 'RARA', 4, 1800, 1000, 'TREVAS', NULL, NULL, NULL),
+('MONSTRO', 'Guardião Celta', 'LOB-007', 'RARA', 4, 1400, 1200, 'TERRA', NULL, NULL, NULL),
+('MONSTRO', 'Guerreiro Castor', 'SDY-013', 'COMUM', 4, 1200, 1500, 'TERRA', NULL, NULL, NULL),
+('MONSTRO', 'Elfo Místico', 'LOB-062', 'COMUM', 4, 800, 2000, 'LUZ', NULL, NULL, NULL),
+('MONSTRO', 'Kuriboh', 'MRD-071', 'RARA', 1, 300, 200, 'TREVAS', NULL, NULL, NULL),
+('MAGICA', 'Machado do Desespero', 'MRL-002', 'ULTRA_RARA', NULL, NULL, NULL, NULL, 'EQUIPAMENTO', 1000, 1),
+('MAGICA', 'Poder do Mago', 'LON-050', 'ULTRA_RARA', NULL, NULL, NULL, NULL, 'EQUIPAMENTO', 800, 1),
+('MAGICA', 'Investida Imprudente', 'MRL-043', 'COMUM', NULL, NULL, NULL, NULL, 'RAPIDA', 700, 2),
+('MAGICA', 'Espada Lendária', 'LOB-043', 'COMUM', NULL, NULL, NULL, NULL, 'EQUIPAMENTO', 300, 1);
