@@ -4,6 +4,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import model.Carta;
@@ -87,12 +89,31 @@ public class PainelInspetor extends VBox {
         lblCodigoRaridade.setText(carta.getCodigo() + "  •  " + carta.getRaridade());
         lblPoderDuelo.setText(String.format("Poder de Duelo Calculado: %.1f", carta.calcularPoderDuelo()));
 
+        caixaArteAmpliada.getChildren().clear();
+        Image imagemReal = CartaView.carregarImagemCarta(carta.getCodigo());
+
+        if (imagemReal != null) {
+            String corBorda = (carta instanceof CartaMonstro) ? "#d4af37" : "#4fd1c5";
+            caixaArteAmpliada.setStyle("-fx-background-color: #0b1017; -fx-border-color: " + corBorda + "; " +
+                    "-fx-border-width: 2; -fx-background-radius: 8; -fx-border-radius: 8;");
+
+            ImageView imageView = new ImageView(imagemReal);
+            imageView.setFitWidth(238);
+            imageView.setFitHeight(208);
+            imageView.setPreserveRatio(true);
+            caixaArteAmpliada.getChildren().add(imageView);
+        } else {
+            caixaArteAmpliada.getChildren().add(lblArteDestaque);
+        }
+
         if (carta instanceof CartaMonstro monstro) {
-            caixaArteAmpliada.setStyle("-fx-background-color: linear-gradient(to bottom, #3b2313, #140b06); " +
-                    "-fx-border-color: #d4af37; -fx-border-width: 2; -fx-background-radius: 8; -fx-border-radius: 8;");
-            lblArteDestaque.setText(monstro.getAtributo() + "\n★ Nível " + monstro.getNivel());
-            lblArteDestaque.setAlignment(Pos.CENTER);
-            lblArteDestaque.setStyle("-fx-text-fill: #f0c95c; -fx-font-size: 18px; -fx-font-weight: bold;");
+            if (imagemReal == null) {
+                caixaArteAmpliada.setStyle("-fx-background-color: linear-gradient(to bottom, #3b2313, #140b06); " +
+                        "-fx-border-color: #d4af37; -fx-border-width: 2; -fx-background-radius: 8; -fx-border-radius: 8;");
+                lblArteDestaque.setText(monstro.getAtributo() + "\n★ Nível " + monstro.getNivel());
+                lblArteDestaque.setAlignment(Pos.CENTER);
+                lblArteDestaque.setStyle("-fx-text-fill: #f0c95c; -fx-font-size: 18px; -fx-font-weight: bold;");
+            }
 
             lblTipoDetalhe.setText("[Monstro / " + monstro.getAtributo() + " / Nível " + monstro.getNivel() + "]");
             lblStatusPrincipal.setText("ATK / " + monstro.getAtaque() + "    DEF / " + monstro.getDefesa());
@@ -103,11 +124,13 @@ public class PainelInspetor extends VBox {
             lblDescricao.setText(regraTributo);
 
         } else if (carta instanceof CartaMagica magica) {
-            caixaArteAmpliada.setStyle("-fx-background-color: linear-gradient(to bottom, #11473e, #071f1b); " +
-                    "-fx-border-color: #4fd1c5; -fx-border-width: 2; -fx-background-radius: 8; -fx-border-radius: 8;");
-            lblArteDestaque.setText("CARTA MÁGICA\n[" + magica.getTipoMagica() + "]");
-            lblArteDestaque.setAlignment(Pos.CENTER);
-            lblArteDestaque.setStyle("-fx-text-fill: #81e6d9; -fx-font-size: 18px; -fx-font-weight: bold;");
+            if (imagemReal == null) {
+                caixaArteAmpliada.setStyle("-fx-background-color: linear-gradient(to bottom, #11473e, #071f1b); " +
+                        "-fx-border-color: #4fd1c5; -fx-border-width: 2; -fx-background-radius: 8; -fx-border-radius: 8;");
+                lblArteDestaque.setText("CARTA MÁGICA\n[" + magica.getTipoMagica() + "]");
+                lblArteDestaque.setAlignment(Pos.CENTER);
+                lblArteDestaque.setStyle("-fx-text-fill: #81e6d9; -fx-font-size: 18px; -fx-font-weight: bold;");
+            }
 
             lblTipoDetalhe.setText("[Mágica / " + magica.getTipoMagica() + " / Velocidade Spell " + magica.getVelocidadeSpell() + "]");
             lblStatusPrincipal.setText("Efeito: +" + magica.getBonusAtaque() + " ATK");
