@@ -72,7 +72,7 @@ public class ArenaView extends BorderPane {
         HBox.setHgrow(espacoTopo2, Priority.ALWAYS);
 
         HBox barraSuperior = new HBox(16, infoCpu, espacoTopo1, boxMaoCpu, espacoTopo2, btnVoltar);
-        barraSuperior.setPadding(new Insets(12, 20, 12, 20));
+        barraSuperior.setPadding(new Insets(8, 20, 8, 20));
         barraSuperior.setAlignment(Pos.CENTER_LEFT);
         barraSuperior.setStyle("-fx-background-color: #111923; -fx-border-color: #263648; -fx-border-width: 0 0 2 0;");
 
@@ -124,12 +124,12 @@ public class ArenaView extends BorderPane {
         HBox linhaJogadorCampo = new HBox(20, slotMonstroJogador, btnAtacar);
         linhaJogadorCampo.setAlignment(Pos.CENTER);
 
-        VBox colunaZonas = new VBox(14, slotMonstroCpu, lblLogEvento, linhaJogadorCampo);
+        VBox colunaZonas = new VBox(8, slotMonstroCpu, lblLogEvento, linhaJogadorCampo);
         colunaZonas.setAlignment(Pos.CENTER);
         HBox.setHgrow(colunaZonas, Priority.ALWAYS);
 
         HBox areaTabuleiro = new HBox(24, colunaZonas, controlesDireita);
-        areaTabuleiro.setPadding(new Insets(14, 28, 14, 28));
+        areaTabuleiro.setPadding(new Insets(8, 28, 8, 28));
         areaTabuleiro.setAlignment(Pos.CENTER);
         areaTabuleiro.setStyle("-fx-background-color: radial-gradient(center 50% 50%, radius 75%, #172433, #0b1118);");
 
@@ -151,7 +151,7 @@ public class ArenaView extends BorderPane {
         HBox.setHgrow(boxMaoJogador, Priority.ALWAYS);
 
         HBox barraInferior = new HBox(18, infoJogador, boxMaoJogador);
-        barraInferior.setPadding(new Insets(10, 20, 12, 20));
+        barraInferior.setPadding(new Insets(8, 20, 14, 20));
         barraInferior.setAlignment(Pos.CENTER_LEFT);
         barraInferior.setStyle("-fx-background-color: #111923; -fx-border-color: #263648; -fx-border-width: 2 0 0 0;");
 
