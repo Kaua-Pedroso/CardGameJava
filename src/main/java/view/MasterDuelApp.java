@@ -2,10 +2,13 @@ package view;
 
 import dao.CartaDAO;
 import javafx.application.Application;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import model.Carta;
@@ -16,24 +19,41 @@ public class MasterDuelApp extends Application {
 
     @Override
     public void start(Stage stage) {
-        // Inicializa o banco H2 e carrega as 14 cartas iniciais
         CartaDAO cartaDAO = new CartaDAO();
         cartaDAO.inicializarBanco();
         List<Carta> cartas = cartaDAO.listarTodas();
 
-        // Estrutura principal da arena
         BorderPane root = new BorderPane();
         root.setStyle("-fx-background-color: #0d131a;");
 
-        Label titulo = new Label("YU-GI-OH! MASTER DUEL — ARENA JAVA");
-        titulo.setStyle("-fx-text-fill: #f0c95c; -fx-font-size: 26px; -fx-font-weight: bold;");
+        // Painel Inspetor fixo na esquerda (estilo Master Duel)
+        PainelInspetor painelInspetor = new PainelInspetor();
+        if (!cartas.isEmpty()) {
+            painelInspetor.exibirCarta(cartas.get(0));
+        }
+        root.setLeft(painelInspetor);
 
-        Label subtitulo = new Label("Banco H2 conectado com sucesso! Cartas prontas para duelo: " + cartas.size());
-        subtitulo.setStyle("-fx-text-fill: #a8c0d6; -fx-font-size: 15px;");
+        // Cabeçalho + Galeria interativa das cartas no centro
+        Label titulo = new Label("CATÁLOGO DE CARTAS — PASSE O MOUSE PARA INSPECIONAR");
+        titulo.setStyle("-fx-text-fill: #f0c95c; -fx-font-size: 18px; -fx-font-weight: bold;");
 
-        VBox centro = new VBox(12, titulo, subtitulo);
-        centro.setAlignment(Pos.CENTER);
-        root.setCenter(centro);
+        FlowPane gradeCartas = new FlowPane(16, 16);
+        gradeCartas.setPadding(new Insets(16));
+        gradeCartas.setAlignment(Pos.TOP_CENTER);
+
+        for (Carta carta : cartas) {
+            CartaView cardVisual = new CartaView(carta, painelInspetor::exibirCarta);
+            gradeCartas.getChildren().add(cardVisual);
+        }
+
+        ScrollPane scroll = new ScrollPane(gradeCartas);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background: #0d131a; -fx-background-color: transparent;");
+
+        VBox areaCentral = new VBox(14, titulo, scroll);
+        areaCentral.setPadding(new Insets(20));
+        areaCentral.setAlignment(Pos.TOP_CENTER);
+        root.setCenter(areaCentral);
 
         Scene scene = new Scene(root, 1280, 720);
         stage.setTitle("CardGameJava - Master Duel Edition");
