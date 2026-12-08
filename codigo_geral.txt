@@ -1,0 +1,2042 @@
+==> pom.xml <==
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>school.sptech</groupId>
+    <artifactId>CardGameJava</artifactId>
+    <version>1.0-SNAPSHOT</version>
+
+    <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>2.2.224</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <version>17.0.12</version>
+        </dependency>
+    </dependencies>
+</project>
+==> src/main/resources/data.sql <==
+INSERT INTO carta (tipo_carta, nome, codigo, raridade, nivel, ataque, defesa, atributo, tipo_magica, bonus_ataque, velocidade_spell) VALUES
+('MONSTRO', 'Dragão Branco de Olhos Azuis', 'LOB-001', 'ULTRA_RARA', 8, 3000, 2500, 'LUZ', NULL, NULL, NULL),
+('MONSTRO', 'Mago Negro', 'SDY-006', 'ULTRA_RARA', 7, 2500, 2100, 'TREVAS', NULL, NULL, NULL),
+('MONSTRO', 'Dragão Negro de Olhos Vermelhos', 'LOB-070', 'ULTRA_RARA', 7, 2400, 2000, 'TREVAS', NULL, NULL, NULL),
+('MONSTRO', 'Caveira Invocada', 'MRD-003', 'SUPER_RARA', 6, 2500, 1200, 'TREVAS', NULL, NULL, NULL),
+('MONSTRO', 'Cavaleiro Vorse', 'CT2-003', 'SUPER_RARA', 4, 1900, 1200, 'TREVAS', NULL, NULL, NULL),
+('MONSTRO', 'Gênio Místico da Lâmpada', 'SDD-002', 'RARA', 4, 1800, 1000, 'TREVAS', NULL, NULL, NULL),
+('MONSTRO', 'Guardião Celta', 'LOB-007', 'RARA', 4, 1400, 1200, 'TERRA', NULL, NULL, NULL),
+('MONSTRO', 'Guerreiro Castor', 'SDY-013', 'COMUM', 4, 1200, 1500, 'TERRA', NULL, NULL, NULL),
+('MONSTRO', 'Elfo Místico', 'LOB-062', 'COMUM', 4, 800, 2000, 'LUZ', NULL, NULL, NULL),
+('MONSTRO', 'Kuriboh', 'MRD-071', 'RARA', 1, 300, 200, 'TREVAS', NULL, NULL, NULL),
+('MAGICA', 'Machado do Desespero', 'MRL-002', 'ULTRA_RARA', NULL, NULL, NULL, NULL, 'EQUIPAMENTO', 1000, 1),
+('MAGICA', 'Poder do Mago', 'LON-050', 'ULTRA_RARA', NULL, NULL, NULL, NULL, 'EQUIPAMENTO', 800, 1),
+('MAGICA', 'Investida Imprudente', 'MRL-043', 'COMUM', NULL, NULL, NULL, NULL, 'RAPIDA', 700, 2),
+('MAGICA', 'Espada Lendária', 'LOB-043', 'COMUM', NULL, NULL, NULL, NULL, 'EQUIPAMENTO', 300, 1);
+==> src/main/resources/imagens <==
+
+==> src/main/resources/schema.sql <==
+DROP TABLE IF EXISTS carta;
+
+CREATE TABLE carta (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    tipo_carta VARCHAR(20) NOT NULL,
+    nome VARCHAR(100) NOT NULL,
+    codigo VARCHAR(20) NOT NULL,
+    raridade VARCHAR(20) NOT NULL,
+    nivel INT,
+    ataque INT,
+    defesa INT,
+    atributo VARCHAR(30),
+    tipo_magica VARCHAR(30),
+    bonus_ataque INT,
+    velocidade_spell INT
+);
+==> src/main/java/Main.java <==
+import dao.CartaDAO;
+import model.*;
+
+import java.util.List;
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner leitor = new Scanner(System.in);
+        CartaDAO cartaDAO = new CartaDAO();
+
+        cartaDAO.inicializarBanco();
+
+        Deck deck = new Deck("Deck Principal", "Kaua");
+        deck.setCartas(cartaDAO.listarTodas());
+
+        Duelo duelo = new Duelo();
+        int opcao = -1;
+
+        while (opcao != 0) {
+            System.out.println("\n================ YU-GI-OH! DECK & DUELO ================");
+            System.out.println("1 - Listar todas as cartas cadastradas");
+            System.out.println("2 - Cadastrar nova Carta Monstro");
+            System.out.println("3 - Cadastrar nova Carta Mágica");
+            System.out.println("4 - Buscar carta por nome");
+            System.out.println("5 - Listar monstros que exigem tributo (Nível 5+)");
+            System.out.println("6 - Diagnóstico do Deck (Poder Total e Risco de Brick)");
+            System.out.println("7 - Iniciar Duelo contra CPU (4000 LP)");
+            System.out.println("0 - Sair");
+            System.out.print("Escolha uma opção: ");
+
+            opcao = leitor.nextInt();
+            leitor.nextLine();
+
+            switch (opcao) {
+                case 1 -> {
+                    System.out.println("\n--- CARTAS NO BANCO (" + deck.getCartas().size() + ") ---");
+                    for (Carta c : deck.getCartas()) {
+                        System.out.println("ID " + c.getId() + " | " + c.exibirResumo());
+                    }
+                }
+                case 2 -> {
+                    System.out.println("\n--- CADASTRAR CARTA MONSTRO ---");
+                    System.out.print("Nome do monstro: ");
+                    String nome = leitor.nextLine();
+
+                    System.out.print("Código (ex: LOB-005): ");
+                    String codigo = leitor.nextLine();
+
+                    Raridade raridade = escolherRaridade(leitor);
+
+                    System.out.print("Nível (1 a 12): ");
+                    int nivel = leitor.nextInt();
+
+                    System.out.print("Ataque (ATK): ");
+                    int ataque = leitor.nextInt();
+
+                    System.out.print("Defesa (DEF): ");
+                    int defesa = leitor.nextInt();
+                    leitor.nextLine();
+
+                    System.out.print("Atributo (ex: TREVAS, LUZ, FOGO, TERRA): ");
+                    String atributo = leitor.nextLine().toUpperCase();
+
+                    CartaMonstro novoMonstro = new CartaMonstro(
+                            null, nome, codigo, raridade, nivel, ataque, defesa, atributo
+                    );
+
+                    cartaDAO.cadastrar(novoMonstro);
+                    deck.setCartas(cartaDAO.listarTodas());
+                    System.out.println("Monstro cadastrado no banco com sucesso!");
+                }
+                case 3 -> {
+                    System.out.println("\n--- CADASTRAR CARTA MÁGICA ---");
+                    System.out.print("Nome da mágica: ");
+                    String nome = leitor.nextLine();
+
+                    System.out.print("Código (ex: LOB-099): ");
+                    String codigo = leitor.nextLine();
+
+                    Raridade raridade = escolherRaridade(leitor);
+
+                    System.out.print("Tipo de mágica (EQUIPAMENTO, RAPIDA, CAMPO, NORMAL): ");
+                    String tipoMagica = leitor.nextLine().toUpperCase();
+
+                    System.out.print("Bônus de Ataque (+ATK): ");
+                    int bonusAtaque = leitor.nextInt();
+
+                    System.out.print("Velocidade Spell (1 ou 2): ");
+                    int velocidadeSpell = leitor.nextInt();
+                    leitor.nextLine();
+
+                    CartaMagica novaMagica = new CartaMagica(
+                            null, nome, codigo, raridade, tipoMagica, bonusAtaque, velocidadeSpell
+                    );
+
+                    cartaDAO.cadastrar(novaMagica);
+                    deck.setCartas(cartaDAO.listarTodas());
+                    System.out.println("Carta mágica cadastrada no banco com sucesso!");
+                }
+                case 4 -> {
+                    System.out.print("\nDigite o nome (ou parte do nome) da carta: ");
+                    String termo = leitor.nextLine();
+
+                    List<Carta> encontradas = deck.buscarPorNome(termo);
+                    if (encontradas.isEmpty()) {
+                        System.out.println("Nenhuma carta encontrada com '" + termo + "'.");
+                    } else {
+                        System.out.println("\n--- RESULTADO DA BUSCA ---");
+                        for (Carta c : encontradas) {
+                            System.out.println("ID " + c.getId() + " | " + c.exibirResumo());
+                        }
+                    }
+                }
+                case 5 -> {
+                    List<CartaMonstro> monstrosTributo = deck.buscarMonstrosComTributo();
+                    System.out.println("\n--- MONSTROS QUE EXIGEM TRIBUTO (" + monstrosTributo.size() + ") ---");
+                    for (CartaMonstro m : monstrosTributo) {
+                        System.out.println("ID " + m.getId() + " | " + m.exibirResumo());
+                    }
+                }
+                case 6 -> {
+                    double poderTotal = deck.calcularPoderTotalDeck();
+                    double riscoBrick = deck.calcularRiscoBrick();
+
+                    System.out.println("\n--- DIAGNÓSTICO DO DECK ---");
+                    System.out.println("Total de cartas: " + deck.getCartas().size());
+                    System.out.printf("Poder de Duelo acumulado: %.1f%n", poderTotal);
+                    System.out.printf("Risco de Brick (monstros Nv. 5+): %.1f%%%n", riscoBrick);
+
+                    if (riscoBrick > 30.0) {
+                        System.out.println("ALERTA: Muitos monstros pesados! Alta chance de mão travada.");
+                    } else {
+                        System.out.println("STATUS: Deck equilibrado para invocação nos primeiros turnos.");
+                    }
+                }
+                case 7 -> duelo.iniciarDuelo(deck.getCartas());
+                case 0 -> System.out.println("Encerrando o sistema...");
+                default -> System.out.println("Opção inválida! Tente novamente.");
+            }
+        }
+
+        leitor.close();
+    }
+
+    private static Raridade escolherRaridade(Scanner leitor) {
+        System.out.println("Raridade: 1-COMUM | 2-RARA | 3-SUPER_RARA | 4-ULTRA_RARA");
+        System.out.print("Escolha (1 a 4): ");
+        int op = leitor.nextInt();
+        leitor.nextLine();
+
+        return switch (op) {
+            case 2 -> Raridade.RARA;
+            case 3 -> Raridade.SUPER_RARA;
+            case 4 -> Raridade.ULTRA_RARA;
+            default -> Raridade.COMUM;
+        };
+    }
+}
+==> src/main/java/dao/CartaDAO.java <==
+package dao;
+
+import model.Carta;
+import model.CartaMagica;
+import model.CartaMonstro;
+import model.Raridade;
+
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+
+public class CartaDAO {
+    private static final String URL = "jdbc:h2:mem:yugioh;DB_CLOSE_DELAY=-1";
+    private static final String USER = "sa";
+    private static final String PASSWORD = "";
+
+    private Connection conectar() throws SQLException {
+        return DriverManager.getConnection(URL, USER, PASSWORD);
+    }
+
+    public void inicializarBanco() {
+        try (Connection conn = conectar();
+             Statement stmt = conn.createStatement()) {
+
+            stmt.execute("RUNSCRIPT FROM 'classpath:schema.sql'");
+            stmt.execute("RUNSCRIPT FROM 'classpath:data.sql'");
+
+        } catch (SQLException e) {
+            System.out.println("Erro ao inicializar banco H2: " + e.getMessage());
+        }
+    }
+
+    public void cadastrar(Carta carta) {
+        String sql = """
+                INSERT INTO carta (
+                    tipo_carta, nome, codigo, raridade,
+                    nivel, ataque, defesa, atributo,
+                    tipo_magica, bonus_ataque, velocidade_spell
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+
+        try (Connection conn = conectar();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(2, carta.getNome());
+            ps.setString(3, carta.getCodigo());
+            ps.setString(4, carta.getRaridade().name());
+
+            if (carta instanceof CartaMonstro monstro) {
+                ps.setString(1, "MONSTRO");
+                ps.setInt(5, monstro.getNivel());
+                ps.setInt(6, monstro.getAtaque());
+                ps.setInt(7, monstro.getDefesa());
+                ps.setString(8, monstro.getAtributo());
+                ps.setNull(9, Types.VARCHAR);
+                ps.setNull(10, Types.INTEGER);
+                ps.setNull(11, Types.INTEGER);
+            } else if (carta instanceof CartaMagica magica) {
+                ps.setString(1, "MAGICA");
+                ps.setNull(5, Types.INTEGER);
+                ps.setNull(6, Types.INTEGER);
+                ps.setNull(7, Types.INTEGER);
+                ps.setNull(8, Types.VARCHAR);
+                ps.setString(9, magica.getTipoMagica());
+                ps.setInt(10, magica.getBonusAtaque());
+                ps.setInt(11, magica.getVelocidadeSpell());
+            }
+
+            ps.executeUpdate();
+
+        } catch (SQLException e) {
+            System.out.println("Erro ao cadastrar carta: " + e.getMessage());
+        }
+    }
+
+    public List<Carta> listarTodas() {
+        List<Carta> cartas = new ArrayList<>();
+        String sql = "SELECT * FROM carta";
+
+        try (Connection conn = conectar();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                Integer id = rs.getInt("id");
+                String tipo = rs.getString("tipo_carta");
+                String nome = rs.getString("nome");
+                String codigo = rs.getString("codigo");
+                Raridade raridade = Raridade.valueOf(rs.getString("raridade"));
+
+                if ("MONSTRO".equalsIgnoreCase(tipo)) {
+                    cartas.add(new CartaMonstro(
+                            id, nome, codigo, raridade,
+                            rs.getInt("nivel"),
+                            rs.getInt("ataque"),
+                            rs.getInt("defesa"),
+                            rs.getString("atributo")
+                    ));
+                } else if ("MAGICA".equalsIgnoreCase(tipo)) {
+                    cartas.add(new CartaMagica(
+                            id, nome, codigo, raridade,
+                            rs.getString("tipo_magica"),
+                            rs.getInt("bonus_ataque"),
+                            rs.getInt("velocidade_spell")
+                    ));
+                }
+            }
+
+        } catch (SQLException e) {
+            System.out.println("Erro ao listar cartas: " + e.getMessage());
+        }
+
+        return cartas;
+    }
+}
+==> src/main/java/model/Carta.java <==
+package model;
+
+public abstract class Carta {
+    private Integer id;
+    private String nome;
+    private String codigo;
+    private Raridade raridade;
+
+    public Carta(Integer id, String nome, String codigo, Raridade raridade) {
+        this.id = id;
+        this.nome = nome;
+        this.codigo = codigo;
+        this.raridade = raridade;
+    }
+
+    public abstract Double calcularPoderDuelo();
+
+    public String exibirResumo() {
+        return String.format("[%s] %s (%s) | Poder de Duelo: %.1f",
+                codigo, nome, raridade, calcularPoderDuelo());
+    }
+
+    public Integer getId() {
+        return id;
+    }
+
+    public void setId(Integer id) {
+        this.id = id;
+    }
+
+    public String getNome() {
+        return nome;
+    }
+
+    public void setNome(String nome) {
+        this.nome = nome;
+    }
+
+    public String getCodigo() {
+        return codigo;
+    }
+
+    public void setCodigo(String codigo) {
+        this.codigo = codigo;
+    }
+
+    public Raridade getRaridade() {
+        return raridade;
+    }
+
+    public void setRaridade(Raridade raridade) {
+        this.raridade = raridade;
+    }
+}
+==> src/main/java/model/CartaMagica.java <==
+package model;
+
+public class CartaMagica extends Carta {
+    private String tipoMagica;
+    private Integer bonusAtaque;
+    private Integer velocidadeSpell;
+
+    public CartaMagica(Integer id, String nome, String codigo, Raridade raridade,
+                       String tipoMagica, Integer bonusAtaque, Integer velocidadeSpell) {
+        super(id, nome, codigo, raridade);
+        this.tipoMagica = tipoMagica;
+        this.bonusAtaque = bonusAtaque;
+        this.velocidadeSpell = velocidadeSpell;
+    }
+
+    @Override
+    public Double calcularPoderDuelo() {
+        return (bonusAtaque + (velocidadeSpell * 500)) * getRaridade().getMultiplicadorPoder();
+    }
+
+    @Override
+    public String exibirResumo() {
+        return String.format("%s | Mágica (%s) | Bónus ATK: +%d | Vel. Spell: %d",
+                super.exibirResumo(), tipoMagica, bonusAtaque, velocidadeSpell);
+    }
+
+    public String getTipoMagica() {
+        return tipoMagica;
+    }
+
+    public void setTipoMagica(String tipoMagica) {
+        this.tipoMagica = tipoMagica;
+    }
+
+    public Integer getBonusAtaque() {
+        return bonusAtaque;
+    }
+
+    public void setBonusAtaque(Integer bonusAtaque) {
+        this.bonusAtaque = bonusAtaque;
+    }
+
+    public Integer getVelocidadeSpell() {
+        return velocidadeSpell;
+    }
+
+    public void setVelocidadeSpell(Integer velocidadeSpell) {
+        this.velocidadeSpell = velocidadeSpell;
+    }
+}
+==> src/main/java/model/CartaMonstro.java <==
+package model;
+
+public class CartaMonstro extends Carta {
+    private Integer nivel;
+    private Integer ataque;
+    private Integer defesa;
+    private String atributo;
+
+    public CartaMonstro(Integer id, String nome, String codigo, Raridade raridade,
+                        Integer nivel, Integer ataque, Integer defesa, String atributo) {
+        super(id, nome, codigo, raridade);
+        this.nivel = nivel;
+        this.ataque = ataque;
+        this.defesa = defesa;
+        this.atributo = atributo;
+    }
+
+    public Boolean exigeTributo() {
+        return nivel != null && nivel >= 5;
+    }
+
+    public void aplicarBonus(Integer bonus) {
+        if (bonus != null) {
+            this.ataque += bonus;
+        }
+    }
+
+    @Override
+    public Double calcularPoderDuelo() {
+        double poder = (ataque + (defesa * 0.5)) * getRaridade().getMultiplicadorPoder();
+        if (nivel >= 7) {
+            poder *= 0.85;
+        }
+        return poder;
+    }
+
+    @Override
+    public String exibirResumo() {
+        return String.format("%s | Monstro Nv.%d (%s) | ATK: %d / DEF: %d%s",
+                super.exibirResumo(), nivel, atributo, ataque, defesa,
+                exigeTributo() ? " [Exige Tributo]" : "");
+    }
+
+    public Integer getNivel() {
+        return nivel;
+    }
+
+    public void setNivel(Integer nivel) {
+        this.nivel = nivel;
+    }
+
+    public Integer getAtaque() {
+        return ataque;
+    }
+
+    public void setAtaque(Integer ataque) {
+        this.ataque = ataque;
+    }
+
+    public Integer getDefesa() {
+        return defesa;
+    }
+
+    public void setDefesa(Integer defesa) {
+        this.defesa = defesa;
+    }
+
+    public String getAtributo() {
+        return atributo;
+    }
+
+    public void setAtributo(String atributo) {
+        this.atributo = atributo;
+    }
+}
+==> src/main/java/model/Deck.java <==
+package model;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class Deck {
+    private String nomeDeck;
+    private String duelista;
+    private List<Carta> cartas;
+
+    public Deck(String nomeDeck, String duelista) {
+        this.nomeDeck = nomeDeck;
+        this.duelista = duelista;
+        this.cartas = new ArrayList<>();
+    }
+
+    public void adicionarCarta(Carta carta) {
+        if (cartas.size() >= 60) {
+            System.out.println("Limite máximo de 60 cartas no deck atingido!");
+            return;
+        }
+        cartas.add(carta);
+    }
+
+    public List<Carta> buscarPorNome(String termo) {
+        List<Carta> encontradas = new ArrayList<>();
+        for (Carta carta : cartas) {
+            if (carta.getNome().toLowerCase().contains(termo.toLowerCase())) {
+                encontradas.add(carta);
+            }
+        }
+        return encontradas;
+    }
+
+    public List<CartaMonstro> buscarMonstrosComTributo() {
+        List<CartaMonstro> monstrosTributo = new ArrayList<>();
+        for (Carta carta : cartas) {
+            if (carta instanceof CartaMonstro monstro && monstro.exigeTributo()) {
+                monstrosTributo.add(monstro);
+            }
+        }
+        return monstrosTributo;
+    }
+
+    public Double calcularRiscoBrick() {
+        if (cartas.isEmpty()) {
+            return 0.0;
+        }
+        int qtdTributo = buscarMonstrosComTributo().size();
+        return (qtdTributo * 100.0) / cartas.size();
+    }
+
+    public Double calcularPoderTotalDeck() {
+        double total = 0.0;
+        for (Carta carta : cartas) {
+            total += carta.calcularPoderDuelo();
+        }
+        return total;
+    }
+
+    public String getNomeDeck() {
+        return nomeDeck;
+    }
+
+    public String getDuelista() {
+        return duelista;
+    }
+
+    public List<Carta> getCartas() {
+        return cartas;
+    }
+
+    public void setCartas(List<Carta> cartas) {
+        this.cartas = cartas;
+    }
+}
+==> src/main/java/model/Duelo.java <==
+package model;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+public class Duelo {
+    private Integer lpJogador;
+    private Integer lpCpu;
+    private Integer turnoAtual;
+    private List<Carta> baralho;
+    private List<Carta> maoJogador;
+    private List<Carta> maoCpu;
+    private CartaMonstro campoJogador;
+    private CartaMonstro campoCpu;
+
+    private boolean jaAtacouNoTurno;
+    private boolean semJogadasPossiveis;
+    private String ultimoEvento;
+
+    public void iniciarDuelo(List<Carta> cartasBanco) {
+        this.lpJogador = 4000;
+        this.lpCpu = 4000;
+        this.turnoAtual = 1;
+        this.baralho = new ArrayList<>();
+        this.maoJogador = new ArrayList<>();
+        this.maoCpu = new ArrayList<>();
+        this.campoJogador = null;
+        this.campoCpu = null;
+        this.jaAtacouNoTurno = false;
+        this.semJogadasPossiveis = false;
+
+        if (cartasBanco == null || cartasBanco.isEmpty()) {
+            this.ultimoEvento = "Nenhuma carta encontrada no banco!";
+            return;
+        }
+
+        // Clona as cartas para que bônus de mágicas não alterem o catálogo original
+        for (Carta c : cartasBanco) {
+            baralho.add(clonarCarta(c));
+        }
+        Collections.shuffle(baralho);
+
+        // Compra inicial de 4 cartas para cada duelista + 1 compra do Turno 1
+        for (int i = 0; i < 4; i++) {
+            if (!baralho.isEmpty()) {
+                maoJogador.add(baralho.remove(0));
+            }
+            if (!baralho.isEmpty()) {
+                maoCpu.add(baralho.remove(0));
+            }
+        }
+
+        if (!baralho.isEmpty()) {
+            Carta primeiraCompra = baralho.remove(0);
+            maoJogador.add(primeiraCompra);
+            this.ultimoEvento = "Duelo iniciado! Turno 1 — Você comprou: " + primeiraCompra.getNome();
+        } else {
+            this.ultimoEvento = "Duelo iniciado! Sua vez.";
+        }
+    }
+
+    public boolean jogarCartaDaMao(int indice) {
+        if (isDueloEncerrado() || indice < 0 || indice >= maoJogador.size()) {
+            return false;
+        }
+
+        Carta cartaEscolhida = maoJogador.get(indice);
+
+        if (cartaEscolhida instanceof CartaMonstro monstro) {
+            if (monstro.exigeTributo()) {
+                if (campoJogador != null) {
+                    String sacrificado = campoJogador.getNome();
+                    campoJogador = monstro;
+                    maoJogador.remove(indice);
+                    ultimoEvento = "Você sacrificou " + sacrificado + " e invocou " + monstro.getNome() + "!";
+                    return true;
+                } else {
+                    ultimoEvento = "Invocação bloqueada: " + monstro.getNome() + " (Nv." + monstro.getNivel() + ") exige 1 monstro no campo como tributo!";
+                    return false;
+                }
+            } else {
+                campoJogador = monstro;
+                maoJogador.remove(indice);
+                ultimoEvento = "Você invocou " + monstro.getNome() + " (ATK: " + monstro.getAtaque() + ")!";
+                return true;
+            }
+        } else if (cartaEscolhida instanceof CartaMagica magica) {
+            if (campoJogador != null) {
+                campoJogador.aplicarBonus(magica.getBonusAtaque());
+                maoJogador.remove(indice);
+                ultimoEvento = "Mágica '" + magica.getNome() + "' ativada! " + campoJogador.getNome() + " subiu para " + campoJogador.getAtaque() + " ATK!";
+                return true;
+            } else {
+                ultimoEvento = "Você precisa ter um monstro em campo para ativar " + magica.getNome() + "!";
+                return false;
+            }
+        }
+        return false;
+    }
+
+    public boolean jogadorAtacar() {
+        if (isDueloEncerrado() || campoJogador == null || jaAtacouNoTurno) {
+            return false;
+        }
+
+        jaAtacouNoTurno = true;
+
+        if (campoCpu == null) {
+            int dano = campoJogador.getAtaque();
+            lpCpu -= dano;
+            ultimoEvento = "Ataque direto com " + campoJogador.getNome() + "! CPU sofreu " + dano + " de dano!";
+        } else {
+            resolverBatalha(campoJogador, campoCpu);
+        }
+        return true;
+    }
+
+    public void encerrarTurnoJogador() {
+        if (isDueloEncerrado()) {
+            return;
+        }
+
+        StringBuilder resumoCpu = new StringBuilder();
+
+        // 1. CPU compra 1 carta
+        if (!baralho.isEmpty()) {
+            maoCpu.add(baralho.remove(0));
+        }
+
+        // 2. CPU procura monstro para invocar (priorizando o mais forte que puder entrar)
+        CartaMonstro escolhido = null;
+        int indiceEscolhido = -1;
+        for (int i = 0; i < maoCpu.size(); i++) {
+            if (maoCpu.get(i) instanceof CartaMonstro m) {
+                boolean podeInvocar = !m.exigeTributo() || campoCpu != null;
+                boolean melhoraCampo = (campoCpu == null) || (m.getAtaque() > campoCpu.getAtaque());
+                if (podeInvocar && melhoraCampo) {
+                    if (escolhido == null || m.getAtaque() > escolhido.getAtaque()) {
+                        escolhido = m;
+                        indiceEscolhido = i;
+                    }
+                }
+            }
+        }
+
+        if (escolhido != null) {
+            if (escolhido.exigeTributo() && campoCpu != null) {
+                resumoCpu.append("CPU sacrificou ").append(campoCpu.getNome())
+                        .append(" e invocou ").append(escolhido.getNome()).append(". ");
+            } else {
+                resumoCpu.append("CPU invocou ").append(escolhido.getNome())
+                        .append(" (ATK ").append(escolhido.getAtaque()).append("). ");
+            }
+            campoCpu = escolhido;
+            maoCpu.remove(indiceEscolhido);
+        }
+
+        // 3. CPU usa carta mágica se tiver monstro
+        if (campoCpu != null) {
+            for (int i = 0; i < maoCpu.size(); i++) {
+                if (maoCpu.get(i) instanceof CartaMagica magica) {
+                    campoCpu.aplicarBonus(magica.getBonusAtaque());
+                    maoCpu.remove(i);
+                    resumoCpu.append("CPU ativou ").append(magica.getNome())
+                            .append(" (+").append(magica.getBonusAtaque()).append(" ATK). ");
+                    break;
+                }
+            }
+        }
+
+        // 4. CPU ataca
+        if (campoCpu != null) {
+            if (campoJogador == null) {
+                int dano = campoCpu.getAtaque();
+                lpJogador -= dano;
+                resumoCpu.append("Ataque direto da CPU! Você perdeu ").append(dano).append(" LP.");
+            } else if (campoCpu.getAtaque() >= campoJogador.getAtaque()) {
+                resumoCpu.append("CPU atacou seu ").append(campoJogador.getNome()).append("! ");
+                resolverBatalha(campoCpu, campoJogador);
+                resumoCpu.append(ultimoEvento);
+            } else {
+                resumoCpu.append("CPU manteve ").append(campoCpu.getNome()).append(" em guarda.");
+            }
+        } else if (resumoCpu.isEmpty()) {
+            resumoCpu.append("CPU passou o turno sem jogadas.");
+        }
+
+        // Avança para o próximo turno do jogador
+        if (!isDueloEncerrado()) {
+            turnoAtual++;
+            jaAtacouNoTurno = false;
+
+            if (!baralho.isEmpty()) {
+                Carta novaCarta = baralho.remove(0);
+                maoJogador.add(novaCarta);
+                resumoCpu.append(" | Turno ").append(turnoAtual).append(": Você comprou ").append(novaCarta.getNome()).append(".");
+            }
+
+            if (baralho.isEmpty() && maoJogador.isEmpty() && maoCpu.isEmpty()
+                    && campoJogador == null && campoCpu == null) {
+                semJogadasPossiveis = true;
+            }
+        }
+
+        this.ultimoEvento = resumoCpu.toString();
+    }
+
+    public Integer resolverBatalha(CartaMonstro atacante, CartaMonstro defensor) {
+        int diferenca = atacante.getAtaque() - defensor.getAtaque();
+        boolean jogadorAtacando = (atacante == campoJogador);
+
+        if (diferenca > 0) {
+            ultimoEvento = atacante.getNome() + " destruiu " + defensor.getNome() + " e causou " + diferenca + " de dano!";
+            if (jogadorAtacando) {
+                campoCpu = null;
+                lpCpu -= diferenca;
+            } else {
+                campoJogador = null;
+                lpJogador -= diferenca;
+            }
+            return diferenca;
+        } else if (diferenca < 0) {
+            int dano = defensor.getAtaque() - atacante.getAtaque();
+            ultimoEvento = atacante.getNome() + " foi destruído por " + defensor.getNome() + "! Dano sofrido: " + dano + ".";
+            if (jogadorAtacando) {
+                campoJogador = null;
+                lpJogador -= dano;
+            } else {
+                campoCpu = null;
+                lpCpu -= dano;
+            }
+            return dano;
+        } else {
+            ultimoEvento = "Empate! " + atacante.getNome() + " e " + defensor.getNome() + " foram destruídos!";
+            campoJogador = null;
+            campoCpu = null;
+            return 0;
+        }
+    }
+
+    public boolean isDueloEncerrado() {
+        return lpJogador <= 0 || lpCpu <= 0 || semJogadasPossiveis;
+    }
+
+    public String verificarVencedor() {
+        int finalJogador = Math.max(0, lpJogador);
+        int finalCpu = Math.max(0, lpCpu);
+
+        if (finalCpu == 0 && finalJogador > 0) {
+            return "VITÓRIA! Você venceu o duelo com " + finalJogador + " LP restantes!";
+        } else if (finalJogador == 0 && finalCpu > 0) {
+            return "DERROTA! A CPU venceu com " + finalCpu + " LP restantes.";
+        } else if (finalJogador > finalCpu) {
+            return "VITÓRIA POR PONTOS! Você: " + finalJogador + " LP | CPU: " + finalCpu + " LP.";
+        } else if (finalCpu > finalJogador) {
+            return "DERROTA POR PONTOS! Você: " + finalJogador + " LP | CPU: " + finalCpu + " LP.";
+        }
+        return "EMPATE! Placar final -> Você: " + finalJogador + " LP | CPU: " + finalCpu + " LP.";
+    }
+
+    private Carta clonarCarta(Carta c) {
+        if (c instanceof CartaMonstro m) {
+            return new CartaMonstro(m.getId(), m.getNome(), m.getCodigo(), m.getRaridade(),
+                    m.getNivel(), m.getAtaque(), m.getDefesa(), m.getAtributo());
+        } else if (c instanceof CartaMagica mag) {
+            return new CartaMagica(mag.getId(), mag.getNome(), mag.getCodigo(), mag.getRaridade(),
+                    mag.getTipoMagica(), mag.getBonusAtaque(), mag.getVelocidadeSpell());
+        }
+        return c;
+    }
+
+    public Integer getLpJogador() { return Math.max(0, lpJogador); }
+    public Integer getLpCpu() { return Math.max(0, lpCpu); }
+    public Integer getTurnoAtual() { return turnoAtual; }
+    public List<Carta> getBaralho() { return baralho; }
+    public List<Carta> getMaoJogador() { return maoJogador; }
+    public List<Carta> getMaoCpu() { return maoCpu; }
+    public CartaMonstro getCampoJogador() { return campoJogador; }
+    public CartaMonstro getCampoCpu() { return campoCpu; }
+    public boolean isJaAtacouNoTurno() { return jaAtacouNoTurno; }
+    public String getUltimoEvento() { return ultimoEvento; }
+}
+==> src/main/java/model/Raridade.java <==
+package model;
+
+public enum Raridade {
+    COMUM(1.0),
+    RARA(1.2),
+    SUPER_RARA(1.5),
+    ULTRA_RARA(2.0);
+
+    private final Double multiplicadorPoder;
+
+    Raridade(Double multiplicadorPoder) {
+        this.multiplicadorPoder = multiplicadorPoder;
+    }
+
+    public Double getMultiplicadorPoder() {
+        return multiplicadorPoder;
+    }
+}
+==> src/main/java/view/ArenaView.java <==
+package view;
+
+import javafx.animation.FadeTransition;
+import javafx.animation.ParallelTransition;
+import javafx.animation.ScaleTransition;
+import javafx.animation.TranslateTransition;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Line;
+import javafx.scene.transform.Rotate;
+import javafx.util.Duration;
+import model.Carta;
+import model.CartaMonstro;
+import model.Duelo;
+
+import java.util.List;
+
+public class ArenaView extends BorderPane {
+    private final Duelo duelo;
+    private final List<Carta> cartasCatalogo;
+    private final PainelInspetor painelInspetor;
+
+    private final Label lblLpCpu;
+    private final ProgressBar barraLpCpu;
+    private final HBox boxMaoCpu;
+
+    private final StackPane slotMonstroCpu;
+    private final StackPane slotMonstroJogador;
+    private final Label lblDeckJogadorQtd;
+    private final Label lblDeckCpuQtd;
+    private final Label lblLogEvento;
+    private final Button btnFaseTurno;
+    private final Button btnAtacar;
+
+    private final Label lblLpJogador;
+    private final ProgressBar barraLpJogador;
+    private final HBox boxMaoJogador;
+
+    private CartaMonstro ultimoCampoJogador;
+    private CartaMonstro ultimoCampoCpu;
+
+    public ArenaView(List<Carta> cartasCatalogo, Runnable aoVoltarCatalogo) {
+        this.cartasCatalogo = cartasCatalogo;
+        this.duelo = new Duelo();
+        this.painelInspetor = new PainelInspetor();
+
+        setStyle("-fx-background-color: #070b10;");
+        setLeft(painelInspetor);
+
+        // =====================================================================
+        // CAMADA 1 (FUNDO): CENÁRIO DA ARENA E TABULEIRO 2.5D INCLINADO
+        // =====================================================================
+        StackPane palcoArena = new StackPane();
+        palcoArena.setStyle("-fx-background-color: radial-gradient(center 50% 48%, radius 75%, #1d352e 0%, #101d24 55%, #070b10 100%);");
+
+        // Tabuleiro 2.5D com perspectiva
+        VBox tabuleiro25D = new VBox(14);
+        tabuleiro25D.setAlignment(Pos.CENTER);
+        tabuleiro25D.setMaxSize(820, 520);
+        tabuleiro25D.setPadding(new Insets(22, 34, 22, 34));
+        tabuleiro25D.setStyle(
+                "-fx-background-color: linear-gradient(to bottom, #26332d, #1c2826 48%, #222b36 52%, #17202b);" +
+                        "-fx-border-color: #c5a059;" +
+                        "-fx-border-width: 3;" +
+                        "-fx-border-radius: 18;" +
+                        "-fx-background-radius: 18;"
+        );
+
+        DropShadow sombraMesa = new DropShadow(35, Color.BLACK);
+        tabuleiro25D.setEffect(sombraMesa);
+
+        // Aplica inclinação 3D (top recua, base aproxima) e mantém Z > 0 para nunca sobrepor o HUD
+        tabuleiro25D.setTranslateZ(135);
+        tabuleiro25D.setTranslateY(-24);
+        tabuleiro25D.setRotationAxis(Rotate.X_AXIS);
+        tabuleiro25D.setRotate(-25);
+
+        // --- Fileira de Mágicas/Armadilhas da CPU (decorativa para compor a arena) ---
+        HBox fileiraMagicasCpu = new HBox(16,
+                criarZonaSecundaria("DECK CPU", true),
+                criarZonaSecundaria("SPELL / TRAP", false),
+                criarZonaSecundaria("SPELL / TRAP", false),
+                criarZonaSecundaria("SPELL / TRAP", false),
+                criarCemiterio("GY")
+        );
+        fileiraMagicasCpu.setAlignment(Pos.CENTER);
+
+        // --- Fileira de Monstros da CPU ---
+        slotMonstroCpu = criarZonaMonstroPrincipal("ZONA DE MONSTRO CPU", "#e53e3e");
+        HBox fileiraMonstrosCpu = new HBox(16,
+                criarZonaSecundaria("EXTRA", false),
+                criarZonaSecundaria("MONSTRO", false),
+                slotMonstroCpu,
+                criarZonaSecundaria("MONSTRO", false),
+                criarZonaSecundaria("BANIDAS", false)
+        );
+        fileiraMonstrosCpu.setAlignment(Pos.CENTER);
+
+        // --- Linha Central Luminosa da Arena ---
+        Line linhaDivisoria = new Line(0, 0, 720, 0);
+        linhaDivisoria.setStroke(Color.web("#f0c95c", 0.55));
+        linhaDivisoria.setStrokeWidth(2);
+
+        // --- Fileira de Monstros do Jogador ---
+        slotMonstroJogador = criarZonaMonstroPrincipal("SUA ZONA DE MONSTRO", "#4fd1ff");
+        HBox fileiraMonstrosJogador = new HBox(16,
+                criarZonaSecundaria("CAMPO", false),
+                criarZonaSecundaria("MONSTRO", false),
+                slotMonstroJogador,
+                criarZonaSecundaria("MONSTRO", false),
+                criarCemiterio("GY")
+        );
+        fileiraMonstrosJogador.setAlignment(Pos.CENTER);
+
+        // --- Fileira de Mágicas/Armadilhas do Jogador ---
+        HBox fileiraMagicasJogador = new HBox(16,
+                criarZonaSecundaria("EXTRA", false),
+                criarZonaSecundaria("SPELL / TRAP", false),
+                criarZonaSecundaria("SPELL / TRAP", false),
+                criarZonaSecundaria("SPELL / TRAP", false),
+                criarZonaSecundaria("DECK", true)
+        );
+        fileiraMagicasJogador.setAlignment(Pos.CENTER);
+
+        tabuleiro25D.getChildren().addAll(
+                fileiraMagicasCpu,
+                fileiraMonstrosCpu,
+                linhaDivisoria,
+                fileiraMonstrosJogador,
+                fileiraMagicasJogador
+        );
+
+        // =====================================================================
+        // CAMADA 2 (HUD FLUTUANTE EM 2D SOBRE A ARENA)
+        // =====================================================================
+        BorderPane camadaHud = new BorderPane();
+        camadaHud.setPickOnBounds(false);
+        camadaHud.setPadding(new Insets(14, 20, 12, 20));
+
+        // --- TOPO: Mão da CPU + Placar CPU (Canto Superior Direito) + Voltar ---
+        Button btnVoltar = new Button("← Catálogo");
+        btnVoltar.setStyle("-fx-background-color: rgba(15, 23, 42, 0.85); -fx-text-fill: #e2e8f0; " +
+                "-fx-border-color: #4a5568; -fx-border-radius: 6; -fx-background-radius: 6; " +
+                "-fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 7 14;");
+        btnVoltar.setOnAction(e -> aoVoltarCatalogo.run());
+
+        boxMaoCpu = new HBox(6);
+        boxMaoCpu.setAlignment(Pos.CENTER);
+
+        lblLpCpu = new Label("4000");
+        lblLpCpu.setStyle("-fx-text-fill: #ffffff; -fx-font-size: 26px; -fx-font-weight: bold;");
+
+        barraLpCpu = new ProgressBar(1.0);
+        barraLpCpu.setPrefWidth(170);
+        barraLpCpu.setPrefHeight(10);
+        barraLpCpu.setStyle("-fx-accent: #f56565;");
+
+        VBox hudCpu = criarCaixaHudDuelista("CPU • DUELISTA IA", lblLpCpu, barraLpCpu, "#e53e3e");
+
+        HBox topoHud = new HBox(16, btnVoltar, criarEspaco(), boxMaoCpu, criarEspaco(), hudCpu);
+        topoHud.setAlignment(Pos.TOP_CENTER);
+        topoHud.setPickOnBounds(false);
+        camadaHud.setTop(topoHud);
+
+        // --- DIREITA: Orbe Dourado de Turno/Fase + Botão de Ataque ---
+        btnFaseTurno = new Button("Turn 1\nMain");
+        btnFaseTurno.setPrefSize(106, 106);
+        btnFaseTurno.setStyle(
+                "-fx-background-color: radial-gradient(center 45% 40%, radius 65%, #fefcbf 0%, #ecc94b 45%, #975a16 100%);" +
+                        "-fx-background-radius: 60; -fx-border-radius: 60;" +
+                        "-fx-border-color: #fffaf0; -fx-border-width: 3;" +
+                        "-fx-text-fill: #1a202c; -fx-font-weight: bold; -fx-font-size: 14px; -fx-cursor: hand;"
+        );
+        btnFaseTurno.setEffect(new DropShadow(18, Color.web("#ecc94b", 0.6)));
+        btnFaseTurno.setOnAction(e -> {
+            if (duelo.isDueloEncerrado()) {
+                ultimoCampoJogador = null;
+                ultimoCampoCpu = null;
+                duelo.iniciarDuelo(cartasCatalogo);
+                atualizarTela();
+            } else {
+                int lpAntes = duelo.getLpJogador();
+                duelo.encerrarTurnoJogador();
+                atualizarTela();
+                if (duelo.getLpJogador() < lpAntes) {
+                    animarAtaque(slotMonstroCpu, slotMonstroJogador, 45);
+                }
+            }
+        });
+
+        btnAtacar = new Button("⚔ BATTLE");
+        btnAtacar.setPrefWidth(106);
+        btnAtacar.setStyle(
+                "-fx-background-color: linear-gradient(to bottom, #f56565, #9b2c2c);" +
+                        "-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13px;" +
+                        "-fx-padding: 10 12; -fx-background-radius: 20; -fx-border-radius: 20;" +
+                        "-fx-border-color: #feb2b2; -fx-border-width: 1.5; -fx-cursor: hand;"
+        );
+        btnAtacar.setEffect(new DropShadow(14, Color.web("#e53e3e", 0.7)));
+        btnAtacar.setOnAction(e -> {
+            if (duelo.jogadorAtacar()) {
+                atualizarTela();
+                animarAtaque(slotMonstroJogador, slotMonstroCpu, -45);
+            }
+        });
+
+        VBox colunaDireita = new VBox(14, btnFaseTurno, btnAtacar);
+        colunaDireita.setAlignment(Pos.CENTER);
+        colunaDireita.setPickOnBounds(false);
+        camadaHud.setRight(colunaDireita);
+
+        // --- BASE: Placar LP Jogador (Canto Inferior Esquerdo) + Mão Flutuante + Deck Inclinado ---
+        lblLpJogador = new Label("4000");
+        lblLpJogador.setStyle("-fx-text-fill: #ffffff; -fx-font-size: 26px; -fx-font-weight: bold;");
+
+        barraLpJogador = new ProgressBar(1.0);
+        barraLpJogador.setPrefWidth(170);
+        barraLpJogador.setPrefHeight(10);
+        barraLpJogador.setStyle("-fx-accent: #4299e1;");
+
+        VBox hudJogador = criarCaixaHudDuelista("Kaua • DUELISTA", lblLpJogador, barraLpJogador, "#3182ce");
+
+        lblLogEvento = new Label("Clique em uma carta da sua mão para invocar!");
+        lblLogEvento.setWrapText(true);
+        lblLogEvento.setAlignment(Pos.CENTER);
+        lblLogEvento.setMaxWidth(580);
+        lblLogEvento.setStyle(
+                "-fx-background-color: rgba(10, 16, 24, 0.88);" +
+                        "-fx-text-fill: #f6e05e; -fx-font-size: 12px; -fx-font-weight: bold;" +
+                        "-fx-padding: 6 16; -fx-border-color: #b7791f; -fx-border-radius: 14; -fx-background-radius: 14;"
+        );
+
+        boxMaoJogador = new HBox(8);
+        boxMaoJogador.setAlignment(Pos.BOTTOM_CENTER);
+        boxMaoJogador.setPickOnBounds(false);
+
+        VBox centroInferior = new VBox(8, lblLogEvento, boxMaoJogador);
+        centroInferior.setAlignment(Pos.BOTTOM_CENTER);
+        centroInferior.setPickOnBounds(false);
+
+        // Monte do Deck físico inclinado no canto inferior direito (igual às prints)
+        lblDeckJogadorQtd = new Label("DECK\n0");
+        StackPane monteDeckVisual = criarMonteDeckInclinado(lblDeckJogadorQtd, -14);
+
+        lblDeckCpuQtd = new Label("CPU");
+        lblDeckCpuQtd.setVisible(false);
+
+        HBox baseHud = new HBox(14, hudJogador, criarEspaco(), centroInferior, criarEspaco(), monteDeckVisual);
+        baseHud.setAlignment(Pos.BOTTOM_CENTER);
+        baseHud.setPickOnBounds(false);
+        camadaHud.setBottom(baseHud);
+
+        palcoArena.getChildren().addAll(tabuleiro25D, camadaHud);
+        setCenter(palcoArena);
+
+        duelo.iniciarDuelo(cartasCatalogo);
+        atualizarTela();
+    }
+
+    private VBox criarCaixaHudDuelista(String nome, Label lblLp, ProgressBar barra, String corDestaque) {
+        Label lblNome = new Label(nome);
+        lblNome.setStyle("-fx-text-fill: #cbd5e0; -fx-font-size: 11px; -fx-font-weight: bold;");
+
+        Label tagLp = new Label("LP");
+        tagLp.setStyle("-fx-text-fill: #f6e05e; -fx-font-size: 14px; -fx-font-weight: bold;");
+
+        HBox linhaValor = new HBox(6, tagLp, lblLp);
+        linhaValor.setAlignment(Pos.BASELINE_LEFT);
+
+        VBox box = new VBox(3, lblNome, barra, linhaValor);
+        box.setPadding(new Insets(8, 14, 8, 14));
+        box.setStyle(
+                "-fx-background-color: rgba(11, 18, 28, 0.9);" +
+                        "-fx-border-color: " + corDestaque + ";" +
+                        "-fx-border-width: 2;" +
+                        "-fx-border-radius: 8; -fx-background-radius: 8;"
+        );
+        box.setEffect(new DropShadow(12, Color.BLACK));
+        return box;
+    }
+
+    private StackPane criarZonaMonstroPrincipal(String texto, String corBrilho) {
+        StackPane slot = new StackPane();
+        slot.setPrefSize(148, 204);
+        slot.setMaxSize(148, 204);
+        slot.setStyle(
+                "-fx-background-color: rgba(10, 16, 24, 0.65);" +
+                        "-fx-border-color: " + corBrilho + ";" +
+                        "-fx-border-width: 2.5;" +
+                        "-fx-border-radius: 10; -fx-background-radius: 10;"
+        );
+        Label lbl = new Label(texto);
+        lbl.setWrapText(true);
+        lbl.setAlignment(Pos.CENTER);
+        lbl.setStyle("-fx-text-fill: rgba(255,255,255,0.35); -fx-font-size: 10px; -fx-font-weight: bold;");
+        slot.getChildren().add(lbl);
+        return slot;
+    }
+
+    private StackPane criarZonaSecundaria(String texto, boolean destaque) {
+        StackPane slot = new StackPane();
+        slot.setPrefSize(112, 155);
+        slot.setMaxSize(112, 155);
+        String borda = destaque ? "#c5a059" : "rgba(197, 160, 89, 0.35)";
+        slot.setStyle(
+                "-fx-background-color: rgba(12, 19, 27, 0.45);" +
+                        "-fx-border-color: " + borda + ";" +
+                        "-fx-border-width: 1.5;" +
+                        "-fx-border-radius: 8; -fx-background-radius: 8;"
+        );
+        Label lbl = new Label(texto);
+        lbl.setStyle("-fx-text-fill: rgba(226, 232, 240, 0.22); -fx-font-size: 9px; -fx-font-weight: bold;");
+        slot.getChildren().add(lbl);
+        return slot;
+    }
+
+    private StackPane criarCemiterio(String texto) {
+        StackPane gy = new StackPane();
+        gy.setPrefSize(84, 84);
+        gy.setMaxSize(84, 84);
+        Circle anel = new Circle(36);
+        anel.setFill(Color.web("#0b1118", 0.75));
+        anel.setStroke(Color.web("#805ad5", 0.7));
+        anel.setStrokeWidth(2.5);
+
+        Label lbl = new Label(texto);
+        lbl.setStyle("-fx-text-fill: #b794f4; -fx-font-size: 11px; -fx-font-weight: bold;");
+        gy.getChildren().addAll(anel, lbl);
+        return gy;
+    }
+
+    private StackPane criarMonteDeckInclinado(Label lblContagem, double angulo) {
+        StackPane monte = new StackPane();
+        monte.setPrefSize(86, 118);
+        monte.setRotate(angulo);
+        monte.setStyle(
+                "-fx-background-color: linear-gradient(to bottom, #4a2016, #1a0b07);" +
+                        "-fx-border-color: #d69e2e; -fx-border-width: 2;" +
+                        "-fx-border-radius: 6; -fx-background-radius: 6;"
+        );
+        monte.setEffect(new DropShadow(14, Color.BLACK));
+
+        lblContagem.setAlignment(Pos.CENTER);
+        lblContagem.setStyle("-fx-text-fill: #fefcbf; -fx-font-size: 11px; -fx-font-weight: bold;");
+        monte.getChildren().add(lblContagem);
+        return monte;
+    }
+
+    private Region criarEspaco() {
+        Region r = new Region();
+        HBox.setHgrow(r, Priority.ALWAYS);
+        return r;
+    }
+
+    private void atualizarTela() {
+        lblLpJogador.setText(String.valueOf(duelo.getLpJogador()));
+        barraLpJogador.setProgress(duelo.getLpJogador() / 4000.0);
+
+        lblLpCpu.setText(String.valueOf(duelo.getLpCpu()));
+        barraLpCpu.setProgress(duelo.getLpCpu() / 4000.0);
+
+        lblDeckJogadorQtd.setText("BARALHO\n" + duelo.getBaralho().size());
+
+        // Mão da CPU (cartas viradas no topo)
+        boxMaoCpu.getChildren().clear();
+        for (int i = 0; i < duelo.getMaoCpu().size(); i++) {
+            StackPane versoCarta = new StackPane();
+            versoCarta.setPrefSize(42, 58);
+            versoCarta.setStyle(
+                    "-fx-background-color: linear-gradient(to bottom, #4a2016, #1a0b07);" +
+                            "-fx-border-color: #d69e2e; -fx-border-width: 1.5; -fx-border-radius: 4; -fx-background-radius: 4;"
+            );
+            Label simbolo = new Label("✦");
+            simbolo.setStyle("-fx-text-fill: #f6e05e; -fx-font-size: 13px;");
+            versoCarta.getChildren().add(simbolo);
+            boxMaoCpu.getChildren().add(versoCarta);
+        }
+
+        // Campo da CPU
+        slotMonstroCpu.getChildren().clear();
+        if (duelo.getCampoCpu() != null) {
+            CartaView cardCpu = new CartaView(duelo.getCampoCpu(), painelInspetor::exibirCarta);
+            slotMonstroCpu.getChildren().add(cardCpu);
+            if (duelo.getCampoCpu() != ultimoCampoCpu) {
+                animarInvocacao(cardCpu);
+            }
+        } else {
+            Label vazioCpu = new Label("ZONA DE MONSTRO CPU");
+            vazioCpu.setStyle("-fx-text-fill: rgba(255,255,255,0.35); -fx-font-size: 10px; -fx-font-weight: bold;");
+            slotMonstroCpu.getChildren().add(vazioCpu);
+        }
+        ultimoCampoCpu = duelo.getCampoCpu();
+
+        // Campo do Jogador
+        slotMonstroJogador.getChildren().clear();
+        if (duelo.getCampoJogador() != null) {
+            CartaView cardJogador = new CartaView(duelo.getCampoJogador(), painelInspetor::exibirCarta);
+            slotMonstroJogador.getChildren().add(cardJogador);
+            if (duelo.getCampoJogador() != ultimoCampoJogador) {
+                animarInvocacao(cardJogador);
+            }
+        } else {
+            Label vazioJog = new Label("SUA ZONA DE MONSTRO");
+            vazioJog.setStyle("-fx-text-fill: rgba(255,255,255,0.35); -fx-font-size: 10px; -fx-font-weight: bold;");
+            slotMonstroJogador.getChildren().add(vazioJog);
+        }
+        ultimoCampoJogador = duelo.getCampoJogador();
+
+        // Mão do Jogador flutuando na base
+        boxMaoJogador.getChildren().clear();
+        List<Carta> mao = duelo.getMaoJogador();
+        for (int i = 0; i < mao.size(); i++) {
+            final int indiceCarta = i;
+            Carta carta = mao.get(i);
+            CartaView cardMao = new CartaView(carta, painelInspetor::exibirCarta);
+
+            cardMao.setOnMouseClicked(e -> {
+                duelo.jogarCartaDaMao(indiceCarta);
+                atualizarTela();
+            });
+
+            boxMaoJogador.getChildren().add(cardMao);
+        }
+
+        boolean podeAtacar = !duelo.isDueloEncerrado()
+                && duelo.getCampoJogador() != null
+                && !duelo.isJaAtacouNoTurno();
+        btnAtacar.setVisible(podeAtacar);
+        btnAtacar.setManaged(podeAtacar);
+
+        if (duelo.isDueloEncerrado()) {
+            lblLogEvento.setText(duelo.verificarVencedor());
+            btnFaseTurno.setText("FIM\nREJOGAR");
+        } else {
+            lblLogEvento.setText(duelo.getUltimoEvento());
+            btnFaseTurno.setText("Turn " + duelo.getTurnoAtual() + "\nEnd");
+        }
+
+        FadeTransition pulsoLog = new FadeTransition(Duration.millis(220), lblLogEvento);
+        pulsoLog.setFromValue(0.45);
+        pulsoLog.setToValue(1.0);
+        pulsoLog.play();
+    }
+
+    private void animarInvocacao(Node node) {
+        ScaleTransition escala = new ScaleTransition(Duration.millis(250), node);
+        escala.setFromX(0.45);
+        escala.setFromY(0.45);
+        escala.setToX(1.0);
+        escala.setToY(1.0);
+
+        FadeTransition fade = new FadeTransition(Duration.millis(250), node);
+        fade.setFromValue(0.0);
+        fade.setToValue(1.0);
+
+        new ParallelTransition(escala, fade).play();
+    }
+
+    private void animarAtaque(Node atacante, Node alvo, double deslocamentoY) {
+        TranslateTransition investida = new TranslateTransition(Duration.millis(130), atacante);
+        investida.setByY(deslocamentoY);
+        investida.setAutoReverse(true);
+        investida.setCycleCount(2);
+
+        TranslateTransition tremor = new TranslateTransition(Duration.millis(60), alvo);
+        tremor.setByX(12);
+        tremor.setAutoReverse(true);
+        tremor.setCycleCount(4);
+
+        investida.setOnFinished(e -> tremor.play());
+        investida.play();
+    }
+}
+==> src/main/java/view/CadastroCartaModal.java <==
+package view;
+
+import dao.CartaDAO;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+import model.CartaMagica;
+import model.CartaMonstro;
+import model.Raridade;
+
+public class CadastroCartaModal {
+
+    public static void exibir(Stage janelaPai, CartaDAO cartaDAO, Runnable aoSalvar) {
+        Stage modal = new Stage();
+        modal.initOwner(janelaPai);
+        modal.initModality(Modality.APPLICATION_MODAL);
+        modal.setTitle("Cadastrar Nova Carta no Banco H2");
+
+        VBox root = new VBox(12);
+        root.setPadding(new Insets(20));
+        root.setStyle("-fx-background-color: #111923;");
+
+        Label titulo = new Label("NOVA CARTA PARA O BARALHO");
+        titulo.setStyle("-fx-text-fill: #f0c95c; -fx-font-size: 18px; -fx-font-weight: bold;");
+
+        // Campos comuns
+        ComboBox<String> cbTipo = new ComboBox<>();
+        cbTipo.getItems().addAll("MONSTRO", "MAGICA");
+        cbTipo.setValue("MONSTRO");
+        cbTipo.setMaxWidth(Double.MAX_VALUE);
+
+        TextField txtNome = criarCampo("Nome da carta (ex: Exodia, Pote da Ganância)");
+        TextField txtCodigo = criarCampo("Código (ex: LOB-124)");
+
+        ComboBox<Raridade> cbRaridade = new ComboBox<>();
+        cbRaridade.getItems().addAll(Raridade.values());
+        cbRaridade.setValue(Raridade.RARA);
+        cbRaridade.setMaxWidth(Double.MAX_VALUE);
+
+        // Campos específicos de Monstro
+        TextField txtNivel = criarCampo("Nível (1 a 12)");
+        TextField txtAtaque = criarCampo("Ataque (ATK)");
+        TextField txtDefesa = criarCampo("Defesa (DEF)");
+        TextField txtAtributo = criarCampo("Atributo (ex: TREVAS, LUZ, FOGO, TERRA)");
+
+        VBox boxMonstro = new VBox(8,
+                criarRotulo("Nível (5+ exige tributo):"), txtNivel,
+                criarRotulo("Ataque (ATK):"), txtAtaque,
+                criarRotulo("Defesa (DEF):"), txtDefesa,
+                criarRotulo("Atributo:"), txtAtributo
+        );
+
+        // Campos específicos de Mágica
+        TextField txtTipoMagica = criarCampo("Tipo (EQUIPAMENTO, RAPIDA, CAMPO, NORMAL)");
+        TextField txtBonusAtaque = criarCampo("Bônus de Ataque (+ATK)");
+        TextField txtVelocidade = criarCampo("Velocidade Spell (1 ou 2)");
+
+        VBox boxMagica = new VBox(8,
+                criarRotulo("Tipo de Mágica:"), txtTipoMagica,
+                criarRotulo("Bônus de Ataque (+ATK):"), txtBonusAtaque,
+                criarRotulo("Velocidade Spell:"), txtVelocidade
+        );
+        boxMagica.setVisible(false);
+        boxMagica.setManaged(false);
+
+        // Alterna os campos visíveis conforme o tipo escolhido
+        cbTipo.setOnAction(e -> {
+            boolean isMonstro = "MONSTRO".equals(cbTipo.getValue());
+            boxMonstro.setVisible(isMonstro);
+            boxMonstro.setManaged(isMonstro);
+            boxMagica.setVisible(!isMonstro);
+            boxMagica.setManaged(!isMonstro);
+            modal.sizeToScene();
+        });
+
+        Label lblErro = new Label();
+        lblErro.setStyle("-fx-text-fill: #fc8181; -fx-font-size: 12px; -fx-font-weight: bold;");
+        lblErro.setWrapText(true);
+
+        Button btnSalvar = new Button("SALVAR NO BANCO");
+        btnSalvar.setStyle("-fx-background-color: #38a169; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 10 18; -fx-cursor: hand;");
+
+        Button btnCancelar = new Button("Cancelar");
+        btnCancelar.setStyle("-fx-background-color: #2d3748; -fx-text-fill: #e2e8f0; -fx-padding: 10 16; -fx-cursor: hand;");
+        btnCancelar.setOnAction(e -> modal.close());
+
+        btnSalvar.setOnAction(e -> {
+            try {
+                String nome = txtNome.getText().trim();
+                String codigo = txtCodigo.getText().trim().toUpperCase();
+                Raridade raridade = cbRaridade.getValue();
+
+                if (nome.isEmpty() || codigo.isEmpty()) {
+                    lblErro.setText("Preencha o nome e o código da carta.");
+                    return;
+                }
+
+                if ("MONSTRO".equals(cbTipo.getValue())) {
+                    int nivel = Integer.parseInt(txtNivel.getText().trim());
+                    int ataque = Integer.parseInt(txtAtaque.getText().trim());
+                    int defesa = Integer.parseInt(txtDefesa.getText().trim());
+                    String atributo = txtAtributo.getText().trim().toUpperCase();
+
+                    if (atributo.isEmpty()) {
+                        lblErro.setText("Informe o atributo do monstro.");
+                        return;
+                    }
+
+                    CartaMonstro monstro = new CartaMonstro(null, nome, codigo, raridade, nivel, ataque, defesa, atributo);
+                    cartaDAO.cadastrar(monstro);
+                } else {
+                    String tipoMagica = txtTipoMagica.getText().trim().toUpperCase();
+                    int bonus = Integer.parseInt(txtBonusAtaque.getText().trim());
+                    int velocidade = Integer.parseInt(txtVelocidade.getText().trim());
+
+                    if (tipoMagica.isEmpty()) {
+                        lblErro.setText("Informe o tipo da carta mágica.");
+                        return;
+                    }
+
+                    CartaMagica magica = new CartaMagica(null, nome, codigo, raridade, tipoMagica, bonus, velocidade);
+                    cartaDAO.cadastrar(magica);
+                }
+
+                aoSalvar.run();
+                modal.close();
+            } catch (NumberFormatException ex) {
+                lblErro.setText("Os campos numéricos (Nível, ATK, DEF, Bônus, Velocidade) devem conter apenas números inteiros.");
+            }
+        });
+
+        HBox botoes = new HBox(10, btnCancelar, btnSalvar);
+        botoes.setAlignment(Pos.CENTER_RIGHT);
+
+        root.getChildren().addAll(
+                titulo,
+                criarRotulo("Tipo de Carta:"), cbTipo,
+                criarRotulo("Nome:"), txtNome,
+                criarRotulo("Código:"), txtCodigo,
+                criarRotulo("Raridade:"), cbRaridade,
+                boxMonstro,
+                boxMagica,
+                lblErro,
+                botoes
+        );
+
+        Scene scene = new Scene(root, 420, 560);
+        modal.setScene(scene);
+        modal.showAndWait();
+    }
+
+    private static Label criarRotulo(String texto) {
+        Label lbl = new Label(texto);
+        lbl.setStyle("-fx-text-fill: #cbd5e0; -fx-font-size: 12px; -fx-font-weight: bold;");
+        return lbl;
+    }
+
+    private static TextField criarCampo(String placeholder) {
+        TextField tf = new TextField();
+        tf.setPromptText(placeholder);
+        tf.setStyle("-fx-background-color: #1e293b; -fx-text-fill: white; -fx-prompt-text-fill: #718096; " +
+                "-fx-border-color: #334155; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 7;");
+        return tf;
+    }
+}
+==> src/main/java/view/CartaView.java <==
+package view;
+
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import model.Carta;
+import model.CartaMagica;
+import model.CartaMonstro;
+import model.Raridade;
+
+import java.io.InputStream;
+import java.util.function.Consumer;
+
+public class CartaView extends VBox {
+    private final Carta carta;
+
+    public CartaView(Carta carta, Consumer<Carta> aoPassarMouse) {
+        this.carta = carta;
+
+        setPrefSize(142, 200);
+        setMaxSize(142, 200);
+        setPadding(new Insets(7));
+        setSpacing(5);
+        setAlignment(Pos.TOP_CENTER);
+
+        aplicarEstiloPorTipoERaridade();
+
+        // 1. Cabeçalho da carta
+        Label lblNome = new Label(carta.getNome());
+        lblNome.setStyle("-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 11px;");
+        lblNome.setMaxWidth(124);
+
+        Label lblTopoInfo = new Label();
+        lblTopoInfo.setStyle("-fx-text-fill: #ffe066; -fx-font-weight: bold; -fx-font-size: 10px;");
+
+        if (carta instanceof CartaMonstro monstro) {
+            lblTopoInfo.setText("★".repeat(Math.min(monstro.getNivel(), 8)) + " (Nv." + monstro.getNivel() + ")");
+        } else if (carta instanceof CartaMagica magica) {
+            lblTopoInfo.setText("[MÁGICA • " + magica.getTipoMagica() + "]");
+            lblTopoInfo.setStyle("-fx-text-fill: #a8ffef; -fx-font-weight: bold; -fx-font-size: 9px;");
+        }
+
+        // 2. Moldura central (carrega imagem PNG/JPG se existir em /imagens/CODIGO.png)
+        StackPane quadroArte = new StackPane();
+        quadroArte.setPrefHeight(96);
+        VBox.setVgrow(quadroArte, Priority.ALWAYS);
+
+        Image imagemReal = carregarImagemCarta(carta.getCodigo());
+
+        if (imagemReal != null) {
+            String bordaArte = (carta instanceof CartaMonstro) ? "#d4af37" : "#4fd1c5";
+            quadroArte.setStyle("-fx-background-color: #0b1017; -fx-border-color: " + bordaArte + "; -fx-border-width: 1.5;");
+
+            ImageView imageView = new ImageView(imagemReal);
+            imageView.setFitWidth(122);
+            imageView.setFitHeight(92);
+            imageView.setPreserveRatio(true);
+            quadroArte.getChildren().add(imageView);
+        } else {
+            Label lblArteTexto = new Label();
+            lblArteTexto.setWrapText(true);
+            lblArteTexto.setAlignment(Pos.CENTER);
+
+            if (carta instanceof CartaMonstro monstro) {
+                quadroArte.setStyle("-fx-background-color: linear-gradient(to bottom, #2c1e16, #140d0a); " +
+                        "-fx-border-color: #d4af37; -fx-border-width: 1.5; -fx-background-radius: 4; -fx-border-radius: 4;");
+                lblArteTexto.setText(monstro.getAtributo());
+                lblArteTexto.setStyle("-fx-text-fill: #f0c95c; -fx-font-weight: bold; -fx-font-size: 13px;");
+            } else if (carta instanceof CartaMagica magica) {
+                quadroArte.setStyle("-fx-background-color: linear-gradient(to bottom, #0f3d36, #081f1b); " +
+                        "-fx-border-color: #4fd1c5; -fx-border-width: 1.5; -fx-background-radius: 4; -fx-border-radius: 4;");
+                lblArteTexto.setText("SPELL\nVEL. " + magica.getVelocidadeSpell());
+                lblArteTexto.setStyle("-fx-text-fill: #81e6d9; -fx-font-weight: bold; -fx-font-size: 12px;");
+            }
+            quadroArte.getChildren().add(lblArteTexto);
+        }
+
+        // 3. Rodapé com Status e Raridade
+        HBox rodape = new HBox();
+        rodape.setAlignment(Pos.CENTER_LEFT);
+        rodape.setPadding(new Insets(3, 5, 3, 5));
+        rodape.setStyle("-fx-background-color: rgba(0, 0, 0, 0.55); -fx-background-radius: 4;");
+
+        Label lblStatus = new Label();
+        lblStatus.setStyle("-fx-text-fill: #ffffff; -fx-font-weight: bold; -fx-font-size: 9px;");
+
+        if (carta instanceof CartaMonstro monstro) {
+            lblStatus.setText("ATK " + monstro.getAtaque() + " / DEF " + monstro.getDefesa());
+        } else if (carta instanceof CartaMagica magica) {
+            lblStatus.setText("BÔNUS +" + magica.getBonusAtaque() + " ATK");
+            lblStatus.setStyle("-fx-text-fill: #68d391; -fx-font-weight: bold; -fx-font-size: 9px;");
+        }
+
+        Region espaco = new Region();
+        HBox.setHgrow(espaco, Priority.ALWAYS);
+
+        Label lblRaridade = new Label(abreviarRaridade(carta.getRaridade()));
+        lblRaridade.setStyle("-fx-text-fill: " + corRaridade(carta.getRaridade()) + "; -fx-font-weight: bold; -fx-font-size: 9px;");
+
+        rodape.getChildren().addAll(lblStatus, espaco, lblRaridade);
+
+        getChildren().addAll(lblNome, lblTopoInfo, quadroArte, rodape);
+
+        setOnMouseEntered(e -> {
+            setScaleX(1.07);
+            setScaleY(1.07);
+            setTranslateY(-6);
+            if (aoPassarMouse != null) {
+                aoPassarMouse.accept(carta);
+            }
+        });
+
+        setOnMouseExited(e -> {
+            setScaleX(1.0);
+            setScaleY(1.0);
+            setTranslateY(0);
+        });
+    }
+
+    public static Image carregarImagemCarta(String codigo) {
+        if (codigo == null || codigo.isBlank()) {
+            return null;
+        }
+        String[] extensoes = {".png", ".jpg", ".jpeg"};
+        for (String ext : extensoes) {
+            InputStream stream = CartaView.class.getResourceAsStream("/imagens/" + codigo.toUpperCase() + ext);
+            if (stream != null) {
+                return new Image(stream);
+            }
+        }
+        return null;
+    }
+
+    private void aplicarEstiloPorTipoERaridade() {
+        String fundo = (carta instanceof CartaMonstro)
+                ? "linear-gradient(to bottom, #9c6234, #593315)"
+                : "linear-gradient(to bottom, #1c7c6b, #0d4239)";
+
+        String corBorda = corRaridade(carta.getRaridade());
+
+        setStyle("-fx-background-color: " + fundo + ";" +
+                "-fx-border-color: " + corBorda + ";" +
+                "-fx-border-width: 2.5;" +
+                "-fx-border-radius: 8;" +
+                "-fx-background-radius: 8;" +
+                "-fx-cursor: hand;");
+
+        if (carta.getRaridade() == Raridade.ULTRA_RARA || carta.getRaridade() == Raridade.SUPER_RARA) {
+            DropShadow brilho = new DropShadow();
+            brilho.setColor(Color.web(corBorda));
+            brilho.setRadius(12);
+            setEffect(brilho);
+        }
+    }
+
+    private String corRaridade(Raridade raridade) {
+        return switch (raridade) {
+            case ULTRA_RARA -> "#ffd700";
+            case SUPER_RARA -> "#4fd1ff";
+            case RARA -> "#cbd5e0";
+            case COMUM -> "#4a5568";
+        };
+    }
+
+    private String abreviarRaridade(Raridade raridade) {
+        return switch (raridade) {
+            case ULTRA_RARA -> "UR";
+            case SUPER_RARA -> "SR";
+            case RARA -> "R";
+            case COMUM -> "N";
+        };
+    }
+
+    public Carta getCarta() {
+        return carta;
+    }
+}
+==> src/main/java/view/Launcher.java <==
+package view;
+
+public class Launcher {
+    public static void main(String[] args) {
+        MasterDuelApp.main(args);
+    }
+}
+==> src/main/java/view/MasterDuelApp.java <==
+package view;
+
+import dao.CartaDAO;
+import javafx.application.Application;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.PerspectiveCamera;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.*;
+import javafx.stage.Stage;
+import model.Carta;
+import model.Deck;
+
+import java.util.List;
+
+public class MasterDuelApp extends Application {
+    private Stage stage;
+    private CartaDAO cartaDAO;
+    private Deck deck;
+    private List<Carta> cartas;
+
+    @Override
+    public void start(Stage stage) {
+        this.stage = stage;
+        this.cartaDAO = new CartaDAO();
+        this.cartaDAO.inicializarBanco();
+
+        this.cartas = cartaDAO.listarTodas();
+        this.deck = new Deck("Deck Principal", "Kaua");
+        this.deck.setCartas(cartas);
+
+        Scene scene = new Scene(criarTelaCatalogo(), 1280, 740, true);
+        scene.setCamera(new PerspectiveCamera());
+
+        stage.setTitle("CardGameJava - Master Duel Edition");
+        stage.setScene(scene);
+        stage.show();
+    }
+
+    private BorderPane criarTelaCatalogo() {
+        BorderPane root = new BorderPane();
+        root.setStyle("-fx-background-color: #0d131a;");
+
+        PainelInspetor painelInspetor = new PainelInspetor();
+        if (!cartas.isEmpty()) {
+            painelInspetor.exibirCarta(cartas.get(0));
+        }
+        root.setLeft(painelInspetor);
+
+        // Cabeçalho com título e botões de ação
+        Label titulo = new Label("CATÁLOGO & DECK (" + cartas.size() + " cartas)");
+        titulo.setStyle("-fx-text-fill: #f0c95c; -fx-font-size: 20px; -fx-font-weight: bold;");
+
+        Button btnNovaCarta = new Button("+ NOVA CARTA");
+        btnNovaCarta.setStyle("-fx-background-color: #2b6cb0; -fx-text-fill: white; -fx-font-size: 13px; " +
+                "-fx-font-weight: bold; -fx-padding: 10 16; -fx-background-radius: 8; -fx-cursor: hand;");
+
+        Button btnIniciarDuelo = new Button("⚔ INICIAR DUELO (4000 LP)");
+        btnIniciarDuelo.setStyle("-fx-background-color: linear-gradient(to bottom, #f6e05e, #d69e2e); " +
+                "-fx-text-fill: #1a202c; -fx-font-size: 14px; -fx-font-weight: bold; " +
+                "-fx-padding: 10 20; -fx-background-radius: 8; -fx-cursor: hand;");
+        btnIniciarDuelo.setOnAction(e -> abrirArenaDuelo());
+
+        Region espaco = new Region();
+        HBox.setHgrow(espaco, Priority.ALWAYS);
+
+        HBox topo = new HBox(12, titulo, espaco, btnNovaCarta, btnIniciarDuelo);
+        topo.setAlignment(Pos.CENTER_LEFT);
+
+        // Barra de Busca e Diagnóstico do Deck
+        TextField txtBusca = new TextField();
+        txtBusca.setPromptText("Buscar carta por nome...");
+        txtBusca.setPrefWidth(260);
+        txtBusca.setStyle("-fx-background-color: #16202c; -fx-text-fill: white; -fx-prompt-text-fill: #718096; " +
+                "-fx-border-color: #2d3748; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 8;");
+
+        Label lblPoderTotal = new Label();
+        lblPoderTotal.setStyle("-fx-text-fill: #68d391; -fx-font-size: 13px; -fx-font-weight: bold;");
+
+        Label lblRiscoBrick = new Label();
+        lblRiscoBrick.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+
+        Runnable atualizarDiagnostico = () -> {
+            double poder = deck.calcularPoderTotalDeck();
+            double risco = deck.calcularRiscoBrick();
+            lblPoderTotal.setText(String.format("Poder Acumulado: %.1f", poder));
+            lblRiscoBrick.setText(String.format("Risco de Brick (Nv.5+): %.1f%%", risco));
+            lblRiscoBrick.setStyle(risco > 30.0
+                    ? "-fx-text-fill: #fc8181; -fx-font-size: 13px; -fx-font-weight: bold;"
+                    : "-fx-text-fill: #63b3ed; -fx-font-size: 13px; -fx-font-weight: bold;");
+        };
+        atualizarDiagnostico.run();
+
+        Region espacoBarra = new Region();
+        HBox.setHgrow(espacoBarra, Priority.ALWAYS);
+
+        HBox barraInfo = new HBox(16, txtBusca, espacoBarra, lblPoderTotal, lblRiscoBrick);
+        barraInfo.setPadding(new Insets(10, 14, 10, 14));
+        barraInfo.setAlignment(Pos.CENTER_LEFT);
+        barraInfo.setStyle("-fx-background-color: #111923; -fx-border-color: #263648; -fx-border-radius: 8; -fx-background-radius: 8;");
+
+        // Grade de cartas
+        FlowPane gradeCartas = new FlowPane(16, 16);
+        gradeCartas.setPadding(new Insets(12));
+        gradeCartas.setAlignment(Pos.TOP_CENTER);
+
+        Runnable renderizarGrade = () -> {
+            gradeCartas.getChildren().clear();
+            String termo = txtBusca.getText().trim();
+            List<Carta> listaExibida = termo.isEmpty() ? cartas : deck.buscarPorNome(termo);
+            for (Carta carta : listaExibida) {
+                gradeCartas.getChildren().add(new CartaView(carta, painelInspetor::exibirCarta));
+            }
+        };
+        renderizarGrade.run();
+
+        txtBusca.textProperty().addListener((obs, antigo, novo) -> renderizarGrade.run());
+
+        btnNovaCarta.setOnAction(e -> CadastroCartaModal.exibir(stage, cartaDAO, () -> {
+            this.cartas = cartaDAO.listarTodas();
+            this.deck.setCartas(this.cartas);
+            titulo.setText("CATÁLOGO & DECK (" + cartas.size() + " cartas)");
+            atualizarDiagnostico.run();
+            renderizarGrade.run();
+        }));
+
+        ScrollPane scroll = new ScrollPane(gradeCartas);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background: #0d131a; -fx-background-color: transparent;");
+
+        VBox areaCentral = new VBox(12, topo, barraInfo, scroll);
+        areaCentral.setPadding(new Insets(18));
+        areaCentral.setAlignment(Pos.TOP_CENTER);
+        root.setCenter(areaCentral);
+
+        return root;
+    }
+
+    private void abrirArenaDuelo() {
+        ArenaView arena = new ArenaView(cartas, () -> stage.getScene().setRoot(criarTelaCatalogo()));
+        stage.getScene().setRoot(arena);
+    }
+
+    public static void main(String[] args) {
+        launch(args);
+    }
+}
+==> src/main/java/view/PainelInspetor.java <==
+package view;
+
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.control.Separator;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import model.Carta;
+import model.CartaMagica;
+import model.CartaMonstro;
+
+public class PainelInspetor extends VBox {
+    private final Label lblNome;
+    private final Label lblCodigoRaridade;
+    private final StackPane caixaArteAmpliada;
+    private final Label lblArteDestaque;
+    private final Label lblTipoDetalhe;
+    private final Label lblStatusPrincipal;
+    private final Label lblPoderDuelo;
+    private final Label lblDescricao;
+
+    public PainelInspetor() {
+        setPrefWidth(300);
+        setMinWidth(300);
+        setMaxWidth(300);
+        setPadding(new Insets(18));
+        setSpacing(12);
+        setStyle("-fx-background-color: #111923; -fx-border-color: #263648; -fx-border-width: 0 2 0 0;");
+
+        Label lblHeader = new Label("INSPETOR DE CARTA");
+        lblHeader.setStyle("-fx-text-fill: #63b3ed; -fx-font-size: 11px; -fx-font-weight: bold;");
+
+        lblNome = new Label("Passe o mouse em uma carta");
+        lblNome.setWrapText(true);
+        lblNome.setStyle("-fx-text-fill: #ffffff; -fx-font-size: 18px; -fx-font-weight: bold;");
+
+        lblCodigoRaridade = new Label("—");
+        lblCodigoRaridade.setStyle("-fx-text-fill: #f0c95c; -fx-font-size: 12px; -fx-font-weight: bold;");
+
+        caixaArteAmpliada = new StackPane();
+        caixaArteAmpliada.setPrefSize(250, 220);
+        caixaArteAmpliada.setStyle("-fx-background-color: #0b1017; -fx-border-color: #2d3748; " +
+                "-fx-border-width: 2; -fx-background-radius: 8; -fx-border-radius: 8;");
+
+        lblArteDestaque = new Label("YU-GI-OH!");
+        lblArteDestaque.setStyle("-fx-text-fill: #4a5568; -fx-font-size: 20px; -fx-font-weight: bold;");
+        caixaArteAmpliada.getChildren().add(lblArteDestaque);
+
+        lblTipoDetalhe = new Label("Tipo: —");
+        lblTipoDetalhe.setStyle("-fx-text-fill: #a0aec0; -fx-font-size: 13px; -fx-font-weight: bold;");
+
+        lblStatusPrincipal = new Label("Status: —");
+        lblStatusPrincipal.setStyle("-fx-text-fill: #ffffff; -fx-font-size: 15px; -fx-font-weight: bold;");
+
+        lblPoderDuelo = new Label("Poder de Duelo: —");
+        lblPoderDuelo.setStyle("-fx-text-fill: #68d391; -fx-font-size: 14px; -fx-font-weight: bold;");
+
+        VBox caixaTexto = new VBox(6);
+        caixaTexto.setPadding(new Insets(10));
+        caixaTexto.setStyle("-fx-background-color: #0b1017; -fx-border-color: #263648; -fx-border-radius: 6; -fx-background-radius: 6;");
+
+        lblDescricao = new Label("Selecione ou aponte o cursor para qualquer carta do baralho ou arena para visualizar seus atributos e regras de invocação.");
+        lblDescricao.setWrapText(true);
+        lblDescricao.setStyle("-fx-text-fill: #cbd5e0; -fx-font-size: 12px;");
+        caixaTexto.getChildren().add(lblDescricao);
+
+        getChildren().addAll(
+                lblHeader,
+                lblNome,
+                lblCodigoRaridade,
+                caixaArteAmpliada,
+                new Separator(),
+                lblTipoDetalhe,
+                lblStatusPrincipal,
+                lblPoderDuelo,
+                caixaTexto
+        );
+    }
+
+    public void exibirCarta(Carta carta) {
+        if (carta == null) {
+            return;
+        }
+
+        lblNome.setText(carta.getNome());
+        lblCodigoRaridade.setText(carta.getCodigo() + "  •  " + carta.getRaridade());
+        lblPoderDuelo.setText(String.format("Poder de Duelo Calculado: %.1f", carta.calcularPoderDuelo()));
+
+        caixaArteAmpliada.getChildren().clear();
+        Image imagemReal = CartaView.carregarImagemCarta(carta.getCodigo());
+
+        if (imagemReal != null) {
+            String corBorda = (carta instanceof CartaMonstro) ? "#d4af37" : "#4fd1c5";
+            caixaArteAmpliada.setStyle("-fx-background-color: #0b1017; -fx-border-color: " + corBorda + "; " +
+                    "-fx-border-width: 2; -fx-background-radius: 8; -fx-border-radius: 8;");
+
+            ImageView imageView = new ImageView(imagemReal);
+            imageView.setFitWidth(238);
+            imageView.setFitHeight(208);
+            imageView.setPreserveRatio(true);
+            caixaArteAmpliada.getChildren().add(imageView);
+        } else {
+            caixaArteAmpliada.getChildren().add(lblArteDestaque);
+        }
+
+        if (carta instanceof CartaMonstro monstro) {
+            if (imagemReal == null) {
+                caixaArteAmpliada.setStyle("-fx-background-color: linear-gradient(to bottom, #3b2313, #140b06); " +
+                        "-fx-border-color: #d4af37; -fx-border-width: 2; -fx-background-radius: 8; -fx-border-radius: 8;");
+                lblArteDestaque.setText(monstro.getAtributo() + "\n★ Nível " + monstro.getNivel());
+                lblArteDestaque.setAlignment(Pos.CENTER);
+                lblArteDestaque.setStyle("-fx-text-fill: #f0c95c; -fx-font-size: 18px; -fx-font-weight: bold;");
+            }
+
+            lblTipoDetalhe.setText("[Monstro / " + monstro.getAtributo() + " / Nível " + monstro.getNivel() + "]");
+            lblStatusPrincipal.setText("ATK / " + monstro.getAtaque() + "    DEF / " + monstro.getDefesa());
+
+            String regraTributo = monstro.exigeTributo()
+                    ? "Exige o sacrifício (tributo) de 1 monstro já presente no seu campo para ser invocado."
+                    : "Invocação Normal direta: pode entrar no campo sem exigir tributos.";
+            lblDescricao.setText(regraTributo);
+
+        } else if (carta instanceof CartaMagica magica) {
+            if (imagemReal == null) {
+                caixaArteAmpliada.setStyle("-fx-background-color: linear-gradient(to bottom, #11473e, #071f1b); " +
+                        "-fx-border-color: #4fd1c5; -fx-border-width: 2; -fx-background-radius: 8; -fx-border-radius: 8;");
+                lblArteDestaque.setText("CARTA MÁGICA\n[" + magica.getTipoMagica() + "]");
+                lblArteDestaque.setAlignment(Pos.CENTER);
+                lblArteDestaque.setStyle("-fx-text-fill: #81e6d9; -fx-font-size: 18px; -fx-font-weight: bold;");
+            }
+
+            lblTipoDetalhe.setText("[Mágica / " + magica.getTipoMagica() + " / Velocidade Spell " + magica.getVelocidadeSpell() + "]");
+            lblStatusPrincipal.setText("Efeito: +" + magica.getBonusAtaque() + " ATK");
+            lblDescricao.setText("Ative esta carta quando possuir um monstro em seu campo para aumentar permanentemente o ATK dele em +"
+                    + magica.getBonusAtaque() + " pontos durante o duelo.");
+        }
+    }
+}
