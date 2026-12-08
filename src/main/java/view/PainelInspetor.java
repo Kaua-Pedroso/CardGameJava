@@ -22,6 +22,8 @@ public class PainelInspetor extends VBox {
 
     public PainelInspetor() {
         setPrefWidth(300);
+        setMinWidth(300);
+        setMaxWidth(300);
         setPadding(new Insets(18));
         setSpacing(12);
         setStyle("-fx-background-color: #111923; -fx-border-color: #263648; -fx-border-width: 0 2 0 0;");

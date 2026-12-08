@@ -23,8 +23,8 @@ public class CartaView extends VBox {
     public CartaView(Carta carta, Consumer<Carta> aoPassarMouse) {
         this.carta = carta;
 
-        setPrefSize(135, 195);
-        setMaxSize(135, 195);
+        setPrefSize(142, 200);
+        setMaxSize(142, 200);
         setPadding(new Insets(7));
         setSpacing(5);
         setAlignment(Pos.TOP_CENTER);
@@ -75,7 +75,7 @@ public class CartaView extends VBox {
         rodape.setStyle("-fx-background-color: rgba(0, 0, 0, 0.55); -fx-background-radius: 4;");
 
         Label lblStatus = new Label();
-        lblStatus.setStyle("-fx-text-fill: #ffffff; -fx-font-weight: bold; -fx-font-size: 10px;");
+        lblStatus.setStyle("-fx-text-fill: #ffffff; -fx-font-weight: bold; -fx-font-size: 9px;");
 
         if (carta instanceof CartaMonstro monstro) {
             lblStatus.setText("ATK " + monstro.getAtaque() + " / DEF " + monstro.getDefesa());
