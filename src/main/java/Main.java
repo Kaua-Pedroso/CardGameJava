@@ -9,7 +9,6 @@ public class Main {
         Scanner leitor = new Scanner(System.in);
         CartaDAO cartaDAO = new CartaDAO();
 
-        // Cria a tabela e insere as 14 cartas iniciais no banco H2 em memória
         cartaDAO.inicializarBanco();
 
         Deck deck = new Deck("Deck Principal", "Kaua");
@@ -31,7 +30,7 @@ public class Main {
             System.out.print("Escolha uma opção: ");
 
             opcao = leitor.nextInt();
-            leitor.nextLine(); // limpa o Enter
+            leitor.nextLine();
 
             switch (opcao) {
                 case 1 -> {
@@ -58,7 +57,7 @@ public class Main {
 
                     System.out.print("Defesa (DEF): ");
                     int defesa = leitor.nextInt();
-                    leitor.nextLine(); // limpa o Enter
+                    leitor.nextLine();
 
                     System.out.print("Atributo (ex: TREVAS, LUZ, FOGO, TERRA): ");
                     String atributo = leitor.nextLine().toUpperCase();
@@ -89,7 +88,7 @@ public class Main {
 
                     System.out.print("Velocidade Spell (1 ou 2): ");
                     int velocidadeSpell = leitor.nextInt();
-                    leitor.nextLine(); // limpa o Enter
+                    leitor.nextLine();
 
                     CartaMagica novaMagica = new CartaMagica(
                             null, nome, codigo, raridade, tipoMagica, bonusAtaque, velocidadeSpell
@@ -148,7 +147,7 @@ public class Main {
         System.out.println("Raridade: 1-COMUM | 2-RARA | 3-SUPER_RARA | 4-ULTRA_RARA");
         System.out.print("Escolha (1 a 4): ");
         int op = leitor.nextInt();
-        leitor.nextLine(); // limpa o Enter
+        leitor.nextLine();
 
         return switch (op) {
             case 2 -> Raridade.RARA;

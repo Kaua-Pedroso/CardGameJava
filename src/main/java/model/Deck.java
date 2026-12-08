@@ -23,13 +23,13 @@ public class Deck {
     }
 
     public List<Carta> buscarPorNome(String termo) {
-        List<Carta> cartasEncontradas = new ArrayList<>();
+        List<Carta> encontradas = new ArrayList<>();
         for (Carta carta : cartas) {
             if (carta.getNome().toLowerCase().contains(termo.toLowerCase())) {
-                cartasEncontradas.add(carta);
+                encontradas.add(carta);
             }
         }
-        return cartasEncontradas;
+        return encontradas;
     }
 
     public List<CartaMonstro> buscarMonstrosComTributo() {

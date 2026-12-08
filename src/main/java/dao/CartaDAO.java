@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class CartaDAO {
-    // DB_CLOSE_DELAY=-1 mantém o banco em memória ativo enquanto o programa estiver rodando
     private static final String URL = "jdbc:h2:mem:yugioh;DB_CLOSE_DELAY=-1";
     private static final String USER = "sa";
     private static final String PASSWORD = "";

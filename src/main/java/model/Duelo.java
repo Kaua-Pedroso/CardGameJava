@@ -30,10 +30,8 @@ public class Duelo {
         this.campoJogador = null;
         this.campoCpu = null;
 
-        // Embaralha a lista de cartas
         Collections.shuffle(baralho);
 
-        // Compra inicial de 4 cartas para cada lado
         for (int i = 0; i < 4; i++) {
             if (!baralho.isEmpty()) {
                 maoJogador.add(baralho.remove(0));
@@ -99,7 +97,7 @@ public class Duelo {
             System.out.println("0 - Passar sem jogar carta");
             System.out.print("Escolha o número da carta: ");
             int escolha = leitor.nextInt();
-            leitor.nextLine(); // limpa o Enter do teclado
+            leitor.nextLine();
 
             if (escolha >= 1 && escolha <= maoJogador.size()) {
                 Carta cartaEscolhida = maoJogador.get(escolha - 1);
@@ -130,7 +128,6 @@ public class Duelo {
             }
         }
 
-        // Fase de ataque
         if (campoJogador != null) {
             System.out.print("Deseja atacar com " + campoJogador.getNome() + "? (S/N): ");
             String atacar = leitor.nextLine();
@@ -154,7 +151,6 @@ public class Duelo {
             System.out.println("CPU comprou uma carta.");
         }
 
-        // 1. CPU procura o primeiro monstro possível na mão e invoca
         for (int i = 0; i < maoCpu.size(); i++) {
             Carta carta = maoCpu.get(i);
             if (carta instanceof CartaMonstro monstro) {
@@ -172,7 +168,6 @@ public class Duelo {
             }
         }
 
-        // 2. Se tiver monstro em campo, CPU tenta usar uma mágica da mão
         if (campoCpu != null) {
             for (int i = 0; i < maoCpu.size(); i++) {
                 Carta carta = maoCpu.get(i);
@@ -185,7 +180,6 @@ public class Duelo {
             }
         }
 
-        // 3. CPU ataca se tiver monstro em campo
         if (campoCpu != null) {
             if (campoJogador == null) {
                 lpJogador -= campoCpu.getAtaque();

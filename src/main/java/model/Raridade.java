@@ -1,7 +1,6 @@
 package model;
 
 public enum Raridade {
-
     COMUM(1.0),
     RARA(1.2),
     SUPER_RARA(1.5),
