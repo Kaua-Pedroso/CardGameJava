@@ -8,6 +8,10 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Line;
+import javafx.scene.shape.Polygon;
+import javafx.scene.shape.Rectangle;
 import model.Carta;
 import model.CartaMagica;
 import model.CartaMonstro;
@@ -16,110 +20,371 @@ import model.Raridade;
 import java.io.InputStream;
 import java.util.function.Consumer;
 
-public class CartaView extends VBox {
+public class CartaView extends StackPane {
+    private static final double LARGURA_PADRAO = 136;
+    private static final double ALTURA_PADRAO = 198;
+
     private final Carta carta;
+    private boolean animarHoverPadrao = true;
 
     public CartaView(Carta carta, Consumer<Carta> aoPassarMouse) {
+        this(carta, aoPassarMouse, LARGURA_PADRAO, ALTURA_PADRAO);
+    }
+
+    public CartaView(Carta carta, Consumer<Carta> aoPassarMouse, double largura, double altura) {
         this.carta = carta;
 
-        setPrefSize(142, 200);
-        setMaxSize(142, 200);
-        setPadding(new Insets(7));
-        setSpacing(5);
-        setAlignment(Pos.TOP_CENTER);
-
-        aplicarEstiloPorTipoERaridade();
-
-        // 1. Cabeçalho da carta
-        Label lblNome = new Label(carta.getNome());
-        lblNome.setStyle("-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 11px;");
-        lblNome.setMaxWidth(124);
-
-        Label lblTopoInfo = new Label();
-        lblTopoInfo.setStyle("-fx-text-fill: #ffe066; -fx-font-weight: bold; -fx-font-size: 10px;");
-
-        if (carta instanceof CartaMonstro monstro) {
-            lblTopoInfo.setText("★".repeat(Math.min(monstro.getNivel(), 8)) + " (Nv." + monstro.getNivel() + ")");
-        } else if (carta instanceof CartaMagica magica) {
-            lblTopoInfo.setText("[MÁGICA • " + magica.getTipoMagica() + "]");
-            lblTopoInfo.setStyle("-fx-text-fill: #a8ffef; -fx-font-weight: bold; -fx-font-size: 9px;");
-        }
-
-        // 2. Moldura central (carrega imagem PNG/JPG se existir em /imagens/CODIGO.png)
-        StackPane quadroArte = new StackPane();
-        quadroArte.setPrefHeight(96);
-        VBox.setVgrow(quadroArte, Priority.ALWAYS);
+        setPrefSize(largura, altura);
+        setMinSize(largura, altura);
+        setMaxSize(largura, altura);
+        setAlignment(Pos.CENTER);
 
         Image imagemReal = carregarImagemCarta(carta.getCodigo());
+        boolean isCartaCompleta = imagemReal != null
+                && imagemReal.getWidth() > 0
+                && (imagemReal.getHeight() / imagemReal.getWidth()) > 1.22;
 
-        if (imagemReal != null) {
-            String bordaArte = (carta instanceof CartaMonstro) ? "#d4af37" : "#4fd1c5";
-            quadroArte.setStyle("-fx-background-color: #0b1017; -fx-border-color: " + bordaArte + "; -fx-border-width: 1.5;");
-
-            ImageView imageView = new ImageView(imagemReal);
-            imageView.setFitWidth(122);
-            imageView.setFitHeight(92);
-            imageView.setPreserveRatio(true);
-            quadroArte.getChildren().add(imageView);
+        if (isCartaCompleta) {
+            montarCartaCompleta(imagemReal, largura, altura);
         } else {
-            Label lblArteTexto = new Label();
-            lblArteTexto.setWrapText(true);
-            lblArteTexto.setAlignment(Pos.CENTER);
-
-            if (carta instanceof CartaMonstro monstro) {
-                quadroArte.setStyle("-fx-background-color: linear-gradient(to bottom, #2c1e16, #140d0a); " +
-                        "-fx-border-color: #d4af37; -fx-border-width: 1.5; -fx-background-radius: 4; -fx-border-radius: 4;");
-                lblArteTexto.setText(monstro.getAtributo());
-                lblArteTexto.setStyle("-fx-text-fill: #f0c95c; -fx-font-weight: bold; -fx-font-size: 13px;");
-            } else if (carta instanceof CartaMagica magica) {
-                quadroArte.setStyle("-fx-background-color: linear-gradient(to bottom, #0f3d36, #081f1b); " +
-                        "-fx-border-color: #4fd1c5; -fx-border-width: 1.5; -fx-background-radius: 4; -fx-border-radius: 4;");
-                lblArteTexto.setText("SPELL\nVEL. " + magica.getVelocidadeSpell());
-                lblArteTexto.setStyle("-fx-text-fill: #81e6d9; -fx-font-weight: bold; -fx-font-size: 12px;");
-            }
-            quadroArte.getChildren().add(lblArteTexto);
+            montarCartaFrameCustom(imagemReal, largura, altura);
         }
-
-        // 3. Rodapé com Status e Raridade
-        HBox rodape = new HBox();
-        rodape.setAlignment(Pos.CENTER_LEFT);
-        rodape.setPadding(new Insets(3, 5, 3, 5));
-        rodape.setStyle("-fx-background-color: rgba(0, 0, 0, 0.55); -fx-background-radius: 4;");
-
-        Label lblStatus = new Label();
-        lblStatus.setStyle("-fx-text-fill: #ffffff; -fx-font-weight: bold; -fx-font-size: 9px;");
-
-        if (carta instanceof CartaMonstro monstro) {
-            lblStatus.setText("ATK " + monstro.getAtaque() + " / DEF " + monstro.getDefesa());
-        } else if (carta instanceof CartaMagica magica) {
-            lblStatus.setText("BÔNUS +" + magica.getBonusAtaque() + " ATK");
-            lblStatus.setStyle("-fx-text-fill: #68d391; -fx-font-weight: bold; -fx-font-size: 9px;");
-        }
-
-        Region espaco = new Region();
-        HBox.setHgrow(espaco, Priority.ALWAYS);
-
-        Label lblRaridade = new Label(abreviarRaridade(carta.getRaridade()));
-        lblRaridade.setStyle("-fx-text-fill: " + corRaridade(carta.getRaridade()) + "; -fx-font-weight: bold; -fx-font-size: 9px;");
-
-        rodape.getChildren().addAll(lblStatus, espaco, lblRaridade);
-
-        getChildren().addAll(lblNome, lblTopoInfo, quadroArte, rodape);
 
         setOnMouseEntered(e -> {
-            setScaleX(1.07);
-            setScaleY(1.07);
-            setTranslateY(-6);
+            if (animarHoverPadrao) {
+                setScaleX(1.07);
+                setScaleY(1.07);
+                setTranslateY(-6);
+                setViewOrder(-1.0);
+            }
             if (aoPassarMouse != null) {
                 aoPassarMouse.accept(carta);
             }
         });
 
         setOnMouseExited(e -> {
-            setScaleX(1.0);
-            setScaleY(1.0);
-            setTranslateY(0);
+            if (animarHoverPadrao) {
+                setScaleX(1.0);
+                setScaleY(1.0);
+                setTranslateY(0);
+                setViewOrder(0.0);
+            }
         });
+    }
+
+    public void setAnimarHoverPadrao(boolean animarHoverPadrao) {
+        this.animarHoverPadrao = animarHoverPadrao;
+    }
+
+    private void montarCartaCompleta(Image imagemReal, double largura, double altura) {
+        double borda = largura < 100 ? 1.8 : 2.5;
+        double raio = Math.max(4, largura * 0.05);
+        double innerW = Math.max(20, largura - (borda * 2));
+        double innerH = Math.max(28, altura - (borda * 2));
+
+        String corBorda = corRaridade(carta.getRaridade());
+
+        setStyle(
+                "-fx-background-color: #0b1017;" +
+                        "-fx-border-color: " + corBorda + ";" +
+                        "-fx-border-width: " + borda + ";" +
+                        "-fx-border-radius: " + raio + ";" +
+                        "-fx-background-radius: " + raio + ";" +
+                        "-fx-cursor: hand;"
+        );
+
+        if (carta.getRaridade() == Raridade.ULTRA_RARA || carta.getRaridade() == Raridade.SUPER_RARA) {
+            DropShadow brilho = new DropShadow();
+            brilho.setColor(Color.web(corBorda));
+            brilho.setRadius(largura < 100 ? 8 : 13);
+            setEffect(brilho);
+        }
+
+        StackPane conteudoImagem = new StackPane();
+        conteudoImagem.setPrefSize(innerW, innerH);
+        conteudoImagem.setMaxSize(innerW, innerH);
+
+        Rectangle clip = new Rectangle(innerW, innerH);
+        clip.setArcWidth(Math.max(4, raio * 1.4));
+        clip.setArcHeight(Math.max(4, raio * 1.4));
+        conteudoImagem.setClip(clip);
+
+        ImageView imageView = new ImageView(imagemReal);
+        imageView.setFitWidth(innerW);
+        imageView.setFitHeight(innerH);
+        imageView.setPreserveRatio(true);
+        imageView.setSmooth(true);
+        conteudoImagem.getChildren().add(imageView);
+
+        if (carta.getRaridade() == Raridade.ULTRA_RARA || carta.getRaridade() == Raridade.SUPER_RARA) {
+            Polygon reflexoFoil = new Polygon(
+                    0.0, 0.0,
+                    innerW * 0.42, 0.0,
+                    innerW * 0.14, innerH,
+                    0.0, innerH
+            );
+            reflexoFoil.setFill(carta.getRaridade() == Raridade.ULTRA_RARA
+                    ? Color.web("#ffd700", 0.12)
+                    : Color.web("#81e6d9", 0.12));
+            reflexoFoil.setMouseTransparent(true);
+            StackPane.setAlignment(reflexoFoil, Pos.TOP_LEFT);
+            conteudoImagem.getChildren().add(reflexoFoil);
+        }
+
+        getChildren().add(conteudoImagem);
+    }
+
+    private void montarCartaFrameCustom(Image imagemReal, double largura, double altura) {
+        VBox frame = new VBox(4);
+        frame.setPrefSize(LARGURA_PADRAO, ALTURA_PADRAO);
+        frame.setMinSize(LARGURA_PADRAO, ALTURA_PADRAO);
+        frame.setMaxSize(LARGURA_PADRAO, ALTURA_PADRAO);
+        frame.setPadding(new Insets(6, 7, 6, 7));
+        frame.setAlignment(Pos.TOP_CENTER);
+
+        String fundo = (carta instanceof CartaMonstro)
+                ? "linear-gradient(to bottom, #b77938, #7c4a1d 55%, #5c3310)"
+                : "linear-gradient(to bottom, #1f8a78, #115e51 55%, #0a3d35)";
+        String corBorda = corRaridade(carta.getRaridade());
+
+        frame.setStyle("-fx-background-color: " + fundo + ";" +
+                "-fx-border-color: " + corBorda + ";" +
+                "-fx-border-width: 2.5;" +
+                "-fx-border-radius: 7;" +
+                "-fx-background-radius: 7;" +
+                "-fx-cursor: hand;");
+
+        if (carta.getRaridade() == Raridade.ULTRA_RARA || carta.getRaridade() == Raridade.SUPER_RARA) {
+            DropShadow brilho = new DropShadow();
+            brilho.setColor(Color.web(corBorda));
+            brilho.setRadius(largura < 100 ? 8 : 13);
+            setEffect(brilho);
+        }
+
+        // 1. Cabeçalho
+        HBox cabecalho = new HBox(4);
+        cabecalho.setAlignment(Pos.CENTER_LEFT);
+        cabecalho.setPadding(new Insets(2, 5, 2, 5));
+        cabecalho.setStyle(
+                "-fx-background-color: rgba(15, 20, 28, 0.52);" +
+                        "-fx-border-color: rgba(255, 255, 255, 0.35);" +
+                        "-fx-border-width: 1;" +
+                        "-fx-background-radius: 3; -fx-border-radius: 3;"
+        );
+
+        Label lblNome = new Label(carta.getNome());
+        lblNome.setMaxWidth(94);
+        String corTitulo = switch (carta.getRaridade()) {
+            case ULTRA_RARA -> "#ffd700";
+            case SUPER_RARA -> "#b2f5ea";
+            default -> "#ffffff";
+        };
+        lblNome.setStyle("-fx-text-fill: " + corTitulo + "; -fx-font-weight: bold; -fx-font-size: 9.5px;");
+
+        Region espacoTopo = new Region();
+        HBox.setHgrow(espacoTopo, Priority.ALWAYS);
+
+        cabecalho.getChildren().addAll(lblNome, espacoTopo, criarOrbeAtributo());
+
+        // 2. Estrelas / Subtipo
+        HBox faixaNivel = new HBox(2);
+        faixaNivel.setAlignment(Pos.CENTER_RIGHT);
+        faixaNivel.setPadding(new Insets(0, 2, 0, 2));
+
+        if (carta instanceof CartaMonstro monstro) {
+            int estrelasExibidas = Math.min(monstro.getNivel(), 8);
+            for (int i = 0; i < estrelasExibidas; i++) {
+                faixaNivel.getChildren().add(criarEstrelaNivel());
+            }
+            if (monstro.getNivel() > 8) {
+                Label lblNvExtra = new Label("+" + (monstro.getNivel() - 8));
+                lblNvExtra.setStyle("-fx-text-fill: #fefcbf; -fx-font-size: 8px; -fx-font-weight: bold;");
+                faixaNivel.getChildren().add(lblNvExtra);
+            }
+        } else if (carta instanceof CartaMagica magica) {
+            Label lblSubtipo = new Label("[MÁGICA • VEL." + magica.getVelocidadeSpell() + "]");
+            lblSubtipo.setStyle("-fx-text-fill: #e6fffa; -fx-font-weight: bold; -fx-font-size: 8.5px;");
+            faixaNivel.getChildren().add(lblSubtipo);
+        }
+
+        // 3. Quadro da Arte
+        StackPane quadroArte = new StackPane();
+        quadroArte.setPrefHeight(88);
+        VBox.setVgrow(quadroArte, Priority.ALWAYS);
+
+        String bordaArte = (carta instanceof CartaMonstro) ? "#b7791f" : "#2c7a7b";
+        quadroArte.setStyle(
+                "-fx-background-color: #0b1017;" +
+                        "-fx-border-color: " + bordaArte + ";" +
+                        "-fx-border-width: 2;" +
+                        "-fx-background-radius: 3; -fx-border-radius: 3;"
+        );
+
+        if (imagemReal != null) {
+            ImageView imageView = new ImageView(imagemReal);
+            imageView.setFitWidth(114);
+            imageView.setFitHeight(84);
+            imageView.setPreserveRatio(true);
+            imageView.setSmooth(true);
+            quadroArte.getChildren().add(imageView);
+        } else {
+            quadroArte.getChildren().add(criarArteFallback());
+        }
+
+        if (carta.getRaridade() == Raridade.ULTRA_RARA || carta.getRaridade() == Raridade.SUPER_RARA) {
+            Polygon reflexoFoil = new Polygon(
+                    0.0, 0.0,
+                    48.0, 0.0,
+                    18.0, 82.0,
+                    0.0, 82.0
+            );
+            reflexoFoil.setFill(carta.getRaridade() == Raridade.ULTRA_RARA
+                    ? Color.web("#ffd700", 0.16)
+                    : Color.web("#81e6d9", 0.16));
+            reflexoFoil.setMouseTransparent(true);
+            StackPane.setAlignment(reflexoFoil, Pos.TOP_LEFT);
+            quadroArte.getChildren().add(reflexoFoil);
+        }
+
+        // 4. Caixa Inferior
+        VBox caixaInferior = new VBox(2);
+        caixaInferior.setPadding(new Insets(3, 5, 3, 5));
+        boolean isMonstro = (carta instanceof CartaMonstro);
+        caixaInferior.setStyle(
+                "-fx-background-color: " + (isMonstro ? "#f3e5ab" : "#d6f5ee") + ";" +
+                        "-fx-border-color: " + (isMonstro ? "#8c6222" : "#236b5e") + ";" +
+                        "-fx-border-width: 1.5;" +
+                        "-fx-background-radius: 3; -fx-border-radius: 3;"
+        );
+
+        Label lblResumoRegra = new Label();
+        lblResumoRegra.setStyle("-fx-text-fill: #1a202c; -fx-font-size: 7.5px; -fx-font-weight: bold;");
+        if (carta instanceof CartaMonstro monstro) {
+            lblResumoRegra.setText(monstro.exigeTributo()
+                    ? "[" + monstro.getAtributo() + " / Nv." + monstro.getNivel() + " • 1 Tributo]"
+                    : "[" + monstro.getAtributo() + " / Nv." + monstro.getNivel() + "]");
+        } else if (carta instanceof CartaMagica magica) {
+            lblResumoRegra.setText("[" + magica.getTipoMagica() + " • +" + magica.getBonusAtaque() + " ATK]");
+        }
+
+        Line linhaStatus = new Line(0, 0, 108, 0);
+        linhaStatus.setStroke(Color.web(isMonstro ? "#744210" : "#234e52", 0.65));
+        linhaStatus.setStrokeWidth(1.0);
+
+        HBox linhaRodape = new HBox(3);
+        linhaRodape.setAlignment(Pos.CENTER_LEFT);
+
+        Label lblStatus = new Label();
+        lblStatus.setStyle("-fx-text-fill: #1a202c; -fx-font-weight: bold; -fx-font-size: 8px;");
+        if (carta instanceof CartaMonstro monstro) {
+            lblStatus.setText("ATK/" + monstro.getAtaque() + " DEF/" + monstro.getDefesa());
+        } else if (carta instanceof CartaMagica magica) {
+            lblStatus.setText("BÔNUS +" + magica.getBonusAtaque() + " ATK");
+            lblStatus.setStyle("-fx-text-fill: #22543d; -fx-font-weight: bold; -fx-font-size: 8px;");
+        }
+
+        Region espacoRodape = new Region();
+        HBox.setHgrow(espacoRodape, Priority.ALWAYS);
+
+        Label lblRaridade = new Label(abreviarRaridade(carta.getRaridade()));
+        lblRaridade.setPadding(new Insets(0, 4, 0, 4));
+        lblRaridade.setStyle(
+                "-fx-background-color: #1a202c;" +
+                        "-fx-text-fill: " + corRaridade(carta.getRaridade()) + ";" +
+                        "-fx-font-weight: bold; -fx-font-size: 7.5px;" +
+                        "-fx-background-radius: 3;"
+        );
+
+        linhaRodape.getChildren().addAll(lblStatus, espacoRodape, lblRaridade);
+        caixaInferior.getChildren().addAll(lblResumoRegra, linhaStatus, linhaRodape);
+
+        frame.getChildren().addAll(cabecalho, faixaNivel, quadroArte, caixaInferior);
+
+        if (Math.abs(largura - LARGURA_PADRAO) > 0.5 || Math.abs(altura - ALTURA_PADRAO) > 0.5) {
+            frame.setScaleX(largura / LARGURA_PADRAO);
+            frame.setScaleY(altura / ALTURA_PADRAO);
+        }
+
+        getChildren().add(frame);
+    }
+
+    private StackPane criarOrbeAtributo() {
+        StackPane orbe = new StackPane();
+        orbe.setPrefSize(16, 16);
+        orbe.setMaxSize(16, 16);
+
+        String corFundo = "#4a5568";
+        String sigla = "✦";
+
+        if (carta instanceof CartaMonstro monstro) {
+            String attr = monstro.getAtributo() != null ? monstro.getAtributo().toUpperCase() : "";
+            if (attr.contains("LUZ")) {
+                corFundo = "#d69e2e";
+                sigla = "LZ";
+            } else if (attr.contains("TREVAS")) {
+                corFundo = "#6b46c1";
+                sigla = "TR";
+            } else if (attr.contains("FOGO")) {
+                corFundo = "#c53030";
+                sigla = "FG";
+            } else if (attr.contains("AGUA") || attr.contains("ÁGUA")) {
+                corFundo = "#2b6cb0";
+                sigla = "AG";
+            } else if (attr.contains("TERRA")) {
+                corFundo = "#975a16";
+                sigla = "TE";
+            } else if (attr.contains("VENTO")) {
+                corFundo = "#2f855a";
+                sigla = "VT";
+            }
+        } else {
+            corFundo = "#2c7a7b";
+            sigla = "MG";
+        }
+
+        Circle circulo = new Circle(8, Color.web(corFundo));
+        circulo.setStroke(Color.web("#ffffff", 0.75));
+        circulo.setStrokeWidth(1);
+
+        Label lblSigla = new Label(sigla);
+        lblSigla.setStyle("-fx-text-fill: white; -fx-font-size: 7px; -fx-font-weight: bold;");
+
+        orbe.getChildren().addAll(circulo, lblSigla);
+        return orbe;
+    }
+
+    private StackPane criarEstrelaNivel() {
+        StackPane badge = new StackPane();
+        badge.setPrefSize(11, 11);
+        Circle fundo = new Circle(5.5, Color.web("#c53030"));
+        fundo.setStroke(Color.web("#fbd38d"));
+        fundo.setStrokeWidth(0.8);
+
+        Label estrela = new Label("★");
+        estrela.setStyle("-fx-text-fill: #fefcbf; -fx-font-size: 7.5px; -fx-font-weight: bold;");
+        badge.getChildren().addAll(fundo, estrela);
+        return badge;
+    }
+
+    private VBox criarArteFallback() {
+        VBox arte = new VBox(3);
+        arte.setAlignment(Pos.CENTER);
+        if (carta instanceof CartaMonstro monstro) {
+            arte.setStyle("-fx-background-color: radial-gradient(center 50% 50%, radius 70%, #3d2616 0%, #120b07 100%);");
+            Label lblAttr = new Label(monstro.getAtributo());
+            lblAttr.setStyle("-fx-text-fill: #f6e05e; -fx-font-weight: bold; -fx-font-size: 11px;");
+            Label lblPoder = new Label("★ NÍVEL " + monstro.getNivel());
+            lblPoder.setStyle("-fx-text-fill: #cbd5e0; -fx-font-size: 9px; -fx-font-weight: bold;");
+            arte.getChildren().addAll(lblAttr, lblPoder);
+        } else if (carta instanceof CartaMagica magica) {
+            arte.setStyle("-fx-background-color: radial-gradient(center 50% 50%, radius 70%, #134e4a 0%, #061a18 100%);");
+            Label lblSpell = new Label("SPELL CARD");
+            lblSpell.setStyle("-fx-text-fill: #81e6d9; -fx-font-weight: bold; -fx-font-size: 10.5px;");
+            Label lblTipo = new Label(magica.getTipoMagica());
+            lblTipo.setStyle("-fx-text-fill: #e6fffa; -fx-font-size: 8.5px; -fx-font-weight: bold;");
+            arte.getChildren().addAll(lblSpell, lblTipo);
+        }
+        return arte;
     }
 
     public static Image carregarImagemCarta(String codigo) {
@@ -134,28 +399,6 @@ public class CartaView extends VBox {
             }
         }
         return null;
-    }
-
-    private void aplicarEstiloPorTipoERaridade() {
-        String fundo = (carta instanceof CartaMonstro)
-                ? "linear-gradient(to bottom, #9c6234, #593315)"
-                : "linear-gradient(to bottom, #1c7c6b, #0d4239)";
-
-        String corBorda = corRaridade(carta.getRaridade());
-
-        setStyle("-fx-background-color: " + fundo + ";" +
-                "-fx-border-color: " + corBorda + ";" +
-                "-fx-border-width: 2.5;" +
-                "-fx-border-radius: 8;" +
-                "-fx-background-radius: 8;" +
-                "-fx-cursor: hand;");
-
-        if (carta.getRaridade() == Raridade.ULTRA_RARA || carta.getRaridade() == Raridade.SUPER_RARA) {
-            DropShadow brilho = new DropShadow();
-            brilho.setColor(Color.web(corBorda));
-            brilho.setRadius(12);
-            setEffect(brilho);
-        }
     }
 
     private String corRaridade(Raridade raridade) {

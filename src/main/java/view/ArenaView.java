@@ -1,8 +1,11 @@
 package view;
 
 import javafx.animation.FadeTransition;
+import javafx.animation.ParallelTransition;
+import javafx.animation.ScaleTransition;
 import javafx.animation.TranslateTransition;
 import javafx.beans.binding.Bindings;
+import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -12,6 +15,7 @@ import javafx.scene.SubScene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.Tooltip;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.*;
@@ -32,6 +36,10 @@ public class ArenaView extends BorderPane {
     private final List<Carta> cartasCatalogo;
     private final PainelInspetor painelInspetor;
 
+    private final StackPane palcoArena;
+
+    private final HBox topoHud;
+    private final VBox hudCpu;
     private final Label lblLpCpu;
     private final ProgressBar barraLpCpu;
     private final HBox boxMaoCpu;
@@ -52,6 +60,8 @@ public class ArenaView extends BorderPane {
     private final Button btnFaseTurno;
     private final Button btnAtacar;
 
+    private final HBox baseHud;
+    private final VBox hudJogador;
     private final Label lblLpJogador;
     private final ProgressBar barraLpJogador;
     private final HBox boxMaoJogador;
@@ -60,6 +70,7 @@ public class ArenaView extends BorderPane {
     private int indiceCartaMaoSelecionada = -1;
     private Duelo.Posicao modoInvocacaoSelecionado = Duelo.Posicao.ATAQUE;
     private int slotMonstroAtacanteSelecionado = -1;
+    private double ultimaAlturaCartaMao = -1;
 
     public ArenaView(List<Carta> cartasCatalogo, Runnable aoVoltarCatalogo) {
         this.cartasCatalogo = cartasCatalogo;
@@ -72,14 +83,14 @@ public class ArenaView extends BorderPane {
         // =====================================================================
         // CAMADA 1 (FUNDO): PALCO E TABULEIRO 2.5D RESPONSIVO EM SUBSCENE
         // =====================================================================
-        StackPane palcoArena = new StackPane();
+        palcoArena = new StackPane();
         palcoArena.setStyle("-fx-background-color: radial-gradient(center 50% 45%, radius 75%, #233d33 0%, #111f26 55%, #070b10 100%);");
 
-        VBox tabuleiro25D = new VBox(12);
+        VBox tabuleiro25D = new VBox(10);
         tabuleiro25D.setAlignment(Pos.CENTER);
         tabuleiro25D.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         tabuleiro25D.setPickOnBounds(false);
-        tabuleiro25D.setPadding(new Insets(20, 32, 20, 32));
+        tabuleiro25D.setPadding(new Insets(14, 24, 14, 24));
         tabuleiro25D.setStyle(
                 "-fx-background-color: linear-gradient(to bottom, #2c3b33, #1e2b27 48%, #25303d 52%, #18222e);" +
                         "-fx-border-color: #d4af37;" +
@@ -89,15 +100,15 @@ public class ArenaView extends BorderPane {
         );
         tabuleiro25D.setEffect(new DropShadow(32, Color.BLACK));
         tabuleiro25D.setRotationAxis(Rotate.X_AXIS);
-        tabuleiro25D.setRotate(-24);
+        tabuleiro25D.setRotate(-22);
 
-        // --- Fileira de Mágicas/Armadilhas da CPU (3 slots centrais) ---
+        // --- Fileira de Mágicas/Armadilhas da CPU ---
         for (int i = 0; i < 3; i++) {
-            slotsMagicaCpu[i] = criarZonaCampo("SPELL / TRAP", 122, 118, "rgba(212, 175, 55, 0.45)");
+            slotsMagicaCpu[i] = criarZonaCampo("SPELL / TRAP", 124, 106, "rgba(212, 175, 55, 0.45)");
         }
         lblGyCpu = new Label("GY\n0");
         HBox fileiraMagicasCpu = new HBox(16,
-                criarZonaCampo("DECK CPU", 122, 118, "#d4af37"),
+                criarZonaCampo("DECK CPU", 124, 106, "#d4af37"),
                 slotsMagicaCpu[0],
                 slotsMagicaCpu[1],
                 slotsMagicaCpu[2],
@@ -106,10 +117,10 @@ public class ArenaView extends BorderPane {
         fileiraMagicasCpu.setAlignment(Pos.CENTER);
         fileiraMagicasCpu.setPickOnBounds(false);
 
-        // --- Fileira de Monstros da CPU (3 slots interativos) ---
+        // --- Fileira de Monstros da CPU ---
         for (int i = 0; i < 3; i++) {
             final int slotIdx = i;
-            slotsMonstroCpu[i] = criarZonaCampo("MONSTRO CPU " + (i + 1), 134, 166, "rgba(245, 101, 101, 0.65)");
+            slotsMonstroCpu[i] = criarZonaCampo("MONSTRO CPU " + (i + 1), 134, 154, "rgba(245, 101, 101, 0.65)");
             slotsMonstroCpu[i].setOnMouseClicked(e -> {
                 e.consume();
                 clicarSlotMonstroCpu(slotIdx);
@@ -121,23 +132,23 @@ public class ArenaView extends BorderPane {
             });
         }
         HBox fileiraMonstrosCpu = new HBox(16,
-                criarZonaCampo("EXTRA", 122, 166, "rgba(212, 175, 55, 0.35)"),
+                criarZonaCampo("EXTRA", 124, 154, "rgba(212, 175, 55, 0.35)"),
                 slotsMonstroCpu[0],
                 slotsMonstroCpu[1],
                 slotsMonstroCpu[2],
-                criarZonaCampo("BANIDAS", 122, 166, "rgba(212, 175, 55, 0.35)")
+                criarZonaCampo("BANIDAS", 124, 154, "rgba(212, 175, 55, 0.35)")
         );
         fileiraMonstrosCpu.setAlignment(Pos.CENTER);
         fileiraMonstrosCpu.setPickOnBounds(false);
 
         // --- Linha Central Luminosa ---
-        Line linhaDivisoria = new Line(0, 0, 740, 0);
+        Line linhaDivisoria = new Line(0, 0, 720, 0);
         linhaDivisoria.setStroke(Color.web("#f6e05e", 0.75));
         linhaDivisoria.setStrokeWidth(2.5);
         linhaDivisoria.setMouseTransparent(true);
 
-        // --- Fileira de Monstros do Jogador (3 slots interativos) ---
-        slotCampoJogador = criarZonaCampo("CAMPO", 122, 166, "rgba(79, 209, 197, 0.5)");
+        // --- Fileira de Monstros do Jogador ---
+        slotCampoJogador = criarZonaCampo("CAMPO", 124, 154, "rgba(79, 209, 197, 0.5)");
         slotCampoJogador.setOnMouseClicked(e -> {
             e.consume();
             clicarZonaCampoJogador();
@@ -145,7 +156,7 @@ public class ArenaView extends BorderPane {
 
         for (int i = 0; i < 3; i++) {
             final int slotIdx = i;
-            slotsMonstroJogador[i] = criarZonaCampo("MONSTRO " + (i + 1), 134, 166, "rgba(79, 209, 255, 0.7)");
+            slotsMonstroJogador[i] = criarZonaCampo("MONSTRO " + (i + 1), 134, 154, "rgba(79, 209, 255, 0.7)");
             slotsMonstroJogador[i].setOnMouseClicked(e -> {
                 e.consume();
                 boolean botaoDireito = (e.getButton() == MouseButton.SECONDARY);
@@ -169,10 +180,10 @@ public class ArenaView extends BorderPane {
         fileiraMonstrosJogador.setAlignment(Pos.CENTER);
         fileiraMonstrosJogador.setPickOnBounds(false);
 
-        // --- Fileira de Mágicas/Armadilhas do Jogador (3 slots interativos) ---
+        // --- Fileira de Mágicas/Armadilhas do Jogador ---
         for (int i = 0; i < 3; i++) {
             final int slotIdx = i;
-            slotsMagicaJogador[i] = criarZonaCampo("SPELL / TRAP " + (i + 1), 122, 118, "rgba(79, 209, 197, 0.55)");
+            slotsMagicaJogador[i] = criarZonaCampo("SPELL / TRAP " + (i + 1), 124, 106, "rgba(79, 209, 197, 0.55)");
             slotsMagicaJogador[i].setOnMouseClicked(e -> {
                 e.consume();
                 clicarSlotMagicaJogador(slotIdx);
@@ -183,14 +194,14 @@ public class ArenaView extends BorderPane {
                 }
             });
         }
-        slotCampoCpu = criarZonaCampo("EXTRA", 122, 118, "rgba(212, 175, 55, 0.35)");
+        slotCampoCpu = criarZonaCampo("EXTRA", 124, 106, "rgba(212, 175, 55, 0.35)");
 
         HBox fileiraMagicasJogador = new HBox(16,
                 slotCampoCpu,
                 slotsMagicaJogador[0],
                 slotsMagicaJogador[1],
                 slotsMagicaJogador[2],
-                criarZonaCampo("DECK", 122, 118, "#d4af37")
+                criarZonaCampo("DECK", 124, 106, "#d4af37")
         );
         fileiraMagicasJogador.setAlignment(Pos.CENTER);
         fileiraMagicasJogador.setPickOnBounds(false);
@@ -203,7 +214,6 @@ public class ArenaView extends BorderPane {
                 fileiraMagicasJogador
         );
 
-        // SubScene com depthBuffer=false para picking exato nos nós 2.5D rotacionados
         StackPane container3D = new StackPane(tabuleiro25D);
         container3D.setPickOnBounds(false);
         container3D.setStyle("-fx-background-color: transparent;");
@@ -221,59 +231,49 @@ public class ArenaView extends BorderPane {
         container3D.prefWidthProperty().bind(subSceneTabuleiro.widthProperty());
         container3D.prefHeightProperty().bind(subSceneTabuleiro.heightProperty());
 
-        var escalaResponsiva = Bindings.createDoubleBinding(() -> {
-            double sx = (palcoArena.getWidth() - 180) / 860.0;
-            double sy = (palcoArena.getHeight() - 250) / 680.0;
-            return Math.max(0.68, Math.min(1.28, Math.min(sx, sy)));
-        }, palcoArena.widthProperty(), palcoArena.heightProperty());
-
-        tabuleiro25D.scaleXProperty().bind(escalaResponsiva);
-        tabuleiro25D.scaleYProperty().bind(escalaResponsiva);
-        tabuleiro25D.translateYProperty().bind(palcoArena.heightProperty().multiply(-0.065));
-
         // =====================================================================
         // CAMADA 2 (HUD FLUTUANTE EM 2D SOBRE A ARENA)
         // =====================================================================
         BorderPane camadaHud = new BorderPane();
         camadaHud.setPickOnBounds(false);
-        camadaHud.setPadding(new Insets(12, 18, 10, 18));
+        camadaHud.setPadding(new Insets(10, 16, 8, 16));
 
-        barraAcoesContexto = new HBox(10);
+        barraAcoesContexto = new HBox(6);
         barraAcoesContexto.setAlignment(Pos.CENTER);
         barraAcoesContexto.setVisible(false);
         barraAcoesContexto.setManaged(false);
 
-        lblLogEvento = new Label("Selecione uma carta da mão e clique na zona onde deseja invocá-la!");
-        lblLogEvento.setWrapText(true);
+        lblLogEvento = new Label("Selecione uma carta da mão e clique na zona desejada.");
+        lblLogEvento.setWrapText(false);
         lblLogEvento.setAlignment(Pos.CENTER);
         lblLogEvento.setMaxWidth(640);
         lblLogEvento.setStyle(
                 "-fx-background-color: rgba(10, 16, 24, 0.92);" +
-                        "-fx-text-fill: #f6e05e; -fx-font-size: 12px; -fx-font-weight: bold;" +
-                        "-fx-padding: 6 16; -fx-border-color: #b7791f; -fx-border-radius: 14; -fx-background-radius: 14;"
+                        "-fx-text-fill: #f6e05e; -fx-font-size: 11px; -fx-font-weight: bold;" +
+                        "-fx-padding: 5 14; -fx-border-color: #b7791f; -fx-border-radius: 14; -fx-background-radius: 14;"
         );
 
         // --- TOPO ---
         Button btnVoltar = new Button("← Catálogo");
         btnVoltar.setStyle("-fx-background-color: rgba(15, 23, 42, 0.88); -fx-text-fill: #e2e8f0; " +
                 "-fx-border-color: #4a5568; -fx-border-radius: 6; -fx-background-radius: 6; " +
-                "-fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 7 14;");
+                "-fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 6 12;");
         btnVoltar.setOnAction(e -> aoVoltarCatalogo.run());
 
         boxMaoCpu = new HBox(6);
         boxMaoCpu.setAlignment(Pos.CENTER);
 
         lblLpCpu = new Label("4000");
-        lblLpCpu.setStyle("-fx-text-fill: #ffffff; -fx-font-size: 24px; -fx-font-weight: bold;");
+        lblLpCpu.setStyle("-fx-text-fill: #ffffff; -fx-font-size: 22px; -fx-font-weight: bold;");
 
         barraLpCpu = new ProgressBar(1.0);
-        barraLpCpu.setPrefWidth(165);
-        barraLpCpu.setPrefHeight(9);
+        barraLpCpu.setPrefWidth(148);
+        barraLpCpu.setPrefHeight(8);
         barraLpCpu.setStyle("-fx-accent: #f56565;");
 
-        VBox hudCpu = criarCaixaHudDuelista("CPU • DUELISTA IA", lblLpCpu, barraLpCpu, "#e53e3e");
+        hudCpu = criarCaixaHudDuelista("CPU • DUELISTA IA", lblLpCpu, barraLpCpu, "#e53e3e");
 
-        HBox topoHud = new HBox(14, btnVoltar, criarEspaco(), boxMaoCpu, criarEspaco(), hudCpu);
+        topoHud = new HBox(12, btnVoltar, criarEspaco(), boxMaoCpu, criarEspaco(), hudCpu);
         topoHud.setAlignment(Pos.TOP_CENTER);
         topoHud.setFillHeight(false);
         topoHud.setPickOnBounds(false);
@@ -281,12 +281,12 @@ public class ArenaView extends BorderPane {
 
         // --- DIREITA: Orbe Dourado de Turno/Fase + Botão de Ataque ---
         btnFaseTurno = new Button("Turn 1\nEnd");
-        btnFaseTurno.setPrefSize(102, 102);
+        btnFaseTurno.setPrefSize(94, 94);
         btnFaseTurno.setStyle(
                 "-fx-background-color: radial-gradient(center 45% 40%, radius 65%, #fefcbf 0%, #ecc94b 45%, #975a16 100%);" +
                         "-fx-background-radius: 60; -fx-border-radius: 60;" +
                         "-fx-border-color: #fffaf0; -fx-border-width: 3;" +
-                        "-fx-text-fill: #1a202c; -fx-font-weight: bold; -fx-font-size: 14px; -fx-cursor: hand;"
+                        "-fx-text-fill: #1a202c; -fx-font-weight: bold; -fx-font-size: 13px; -fx-cursor: hand;"
         );
         btnFaseTurno.setEffect(new DropShadow(18, Color.web("#ecc94b", 0.6)));
         btnFaseTurno.setOnAction(e -> {
@@ -296,18 +296,22 @@ public class ArenaView extends BorderPane {
             if (duelo.isDueloEncerrado()) {
                 duelo.iniciarDuelo(cartasCatalogo);
                 atualizarTela();
+                mostrarPopupFlutuante(lblLogEvento, "NOVO DUELO!", "#ffd700");
             } else {
+                int lpJogAntes = duelo.getLpJogador();
+                int lpCpuAntes = duelo.getLpCpu();
                 duelo.encerrarTurnoJogador();
                 atualizarTela();
+                verificarEAnimarMudancaLp(lpJogAntes, lpCpuAntes);
             }
         });
 
         btnAtacar = new Button("⚔ BATTLE");
-        btnAtacar.setPrefWidth(106);
+        btnAtacar.setPrefWidth(98);
         btnAtacar.setStyle(
                 "-fx-background-color: linear-gradient(to bottom, #f56565, #9b2c2c);" +
-                        "-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 12px;" +
-                        "-fx-padding: 10 10; -fx-background-radius: 20; -fx-border-radius: 20;" +
+                        "-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 11px;" +
+                        "-fx-padding: 8 8; -fx-background-radius: 20; -fx-border-radius: 20;" +
                         "-fx-border-color: #feb2b2; -fx-border-width: 1.5; -fx-cursor: hand;"
         );
         btnAtacar.setEffect(new DropShadow(14, Color.web("#e53e3e", 0.7)));
@@ -316,10 +320,7 @@ public class ArenaView extends BorderPane {
                 int s = slotMonstroAtacanteSelecionado;
                 slotMonstroAtacanteSelecionado = -1;
                 ocultarBarraContexto();
-                if (duelo.atacarComSlot(s, -1)) {
-                    atualizarTela();
-                    animarAtaque(slotsMonstroJogador[s], slotsMonstroCpu[1], -45);
-                }
+                executarAtaqueVisual(s, -1);
             } else {
                 for (int i = 0; i < 3; i++) {
                     if (duelo.getCampoMonstrosJogador()[i] != null
@@ -329,10 +330,7 @@ public class ArenaView extends BorderPane {
                         if (duelo.contarMonstrosCpu() == 0) {
                             slotMonstroAtacanteSelecionado = -1;
                             ocultarBarraContexto();
-                            if (duelo.atacarComSlot(i, -1)) {
-                                atualizarTela();
-                                animarAtaque(slotsMonstroJogador[i], slotsMonstroCpu[1], -45);
-                            }
+                            executarAtaqueVisual(i, -1);
                         } else {
                             atualizarTela();
                         }
@@ -342,44 +340,92 @@ public class ArenaView extends BorderPane {
             }
         });
 
-        VBox colunaDireita = new VBox(14, btnFaseTurno, btnAtacar);
+        VBox colunaDireita = new VBox(12, btnFaseTurno, btnAtacar);
         colunaDireita.setAlignment(Pos.CENTER);
         colunaDireita.setPickOnBounds(false);
         camadaHud.setRight(colunaDireita);
 
-        // --- BASE: Placar LP Jogador + Barra Contextual + Mão Flutuante + Deck ---
+        // --- BASE: Placar LP Jogador + Barra Única de Log/Ações + Mão + Deck ---
         lblLpJogador = new Label("4000");
-        lblLpJogador.setStyle("-fx-text-fill: #ffffff; -fx-font-size: 24px; -fx-font-weight: bold;");
+        lblLpJogador.setStyle("-fx-text-fill: #ffffff; -fx-font-size: 22px; -fx-font-weight: bold;");
 
         barraLpJogador = new ProgressBar(1.0);
-        barraLpJogador.setPrefWidth(165);
-        barraLpJogador.setPrefHeight(9);
+        barraLpJogador.setPrefWidth(148);
+        barraLpJogador.setPrefHeight(8);
         barraLpJogador.setStyle("-fx-accent: #4299e1;");
 
-        VBox hudJogador = criarCaixaHudDuelista("Kaua • DUELISTA", lblLpJogador, barraLpJogador, "#3182ce");
+        hudJogador = criarCaixaHudDuelista("Kaua • DUELISTA", lblLpJogador, barraLpJogador, "#3182ce");
 
-        boxMaoJogador = new HBox(8);
+        HBox faixaLogEAcoes = new HBox(8, lblLogEvento, barraAcoesContexto);
+        faixaLogEAcoes.setAlignment(Pos.CENTER);
+        faixaLogEAcoes.setMinHeight(34);
+        faixaLogEAcoes.setPrefHeight(34);
+        faixaLogEAcoes.setMaxHeight(34);
+        faixaLogEAcoes.setPickOnBounds(false);
+
+        boxMaoJogador = new HBox(10);
         boxMaoJogador.setAlignment(Pos.BOTTOM_CENTER);
         boxMaoJogador.setPickOnBounds(false);
 
-        VBox centroInferior = new VBox(6, barraAcoesContexto, lblLogEvento, boxMaoJogador);
+        VBox centroInferior = new VBox(6, faixaLogEAcoes, boxMaoJogador);
         centroInferior.setAlignment(Pos.BOTTOM_CENTER);
         centroInferior.setPickOnBounds(false);
 
         lblDeckJogadorQtd = new Label("BARALHO\n0");
-        StackPane monteDeckVisual = criarMonteDeckInclinado(lblDeckJogadorQtd, -12);
+        StackPane monteDeckVisual = criarMonteDeckInclinado(lblDeckJogadorQtd, -10);
 
-        HBox baseHud = new HBox(12, hudJogador, criarEspaco(), centroInferior, criarEspaco(), monteDeckVisual);
+        baseHud = new HBox(10, hudJogador, criarEspaco(), centroInferior, criarEspaco(), monteDeckVisual);
         baseHud.setAlignment(Pos.BOTTOM_CENTER);
         baseHud.setFillHeight(false);
         baseHud.setPickOnBounds(false);
         camadaHud.setBottom(baseHud);
+
+        // =====================================================================
+        // ESCALA E CENTRALIZAÇÃO DINÂMICAS NA ÁREA LIVRE ENTRE TOPO E BASE
+        // =====================================================================
+        var escalaResponsiva = Bindings.createDoubleBinding(() -> {
+            double alturaTopo = Math.max(66, topoHud.getHeight());
+            double alturaBase = Math.max(214, baseHud.getHeight());
+            double alturaLivre = Math.max(220, palcoArena.getHeight() - alturaTopo - alturaBase - 24);
+            double larguraLivre = Math.max(360, palcoArena.getWidth() - 210);
+
+            double sx = larguraLivre / 840.0;
+            double sy = alturaLivre / 590.0;
+            return Math.max(0.45, Math.min(1.25, Math.min(sx, sy)));
+        }, palcoArena.widthProperty(), palcoArena.heightProperty(), topoHud.heightProperty(), baseHud.heightProperty());
+
+        tabuleiro25D.scaleXProperty().bind(escalaResponsiva);
+        tabuleiro25D.scaleYProperty().bind(escalaResponsiva);
+
+        tabuleiro25D.translateYProperty().bind(Bindings.createDoubleBinding(() -> {
+            double alturaTopo = Math.max(66, topoHud.getHeight());
+            double alturaBase = Math.max(214, baseHud.getHeight());
+            double centroLivre = alturaTopo + (palcoArena.getHeight() - alturaTopo - alturaBase) / 2.0;
+            double centroPalco = palcoArena.getHeight() / 2.0;
+            return (centroLivre - centroPalco) - 6;
+        }, palcoArena.heightProperty(), topoHud.heightProperty(), baseHud.heightProperty()));
+
+        palcoArena.heightProperty().addListener((obs, ov, nv) -> {
+            double novaAlturaCard = calcularAlturaCartaMao();
+            if (Math.abs(novaAlturaCard - ultimaAlturaCartaMao) >= 6) {
+                renderizarMaoJogador();
+            }
+        });
 
         palcoArena.getChildren().addAll(subSceneTabuleiro, camadaHud);
         setCenter(palcoArena);
 
         duelo.iniciarDuelo(cartasCatalogo);
         atualizarTela();
+    }
+
+    private double calcularAlturaCartaMao() {
+        double hPalco = palcoArena.getHeight() > 120 ? palcoArena.getHeight() : 720;
+        return Math.round(Math.max(152, Math.min(206, hPalco * 0.24)));
+    }
+
+    private double calcularLarguraCartaMao(double altura) {
+        return Math.round(altura * 0.686);
     }
 
     // =========================================================================
@@ -389,7 +435,6 @@ public class ArenaView extends BorderPane {
     private void clicarSlotMonstroJogador(int slot, boolean emDefesaPorBotaoDireito) {
         if (duelo.isDueloEncerrado()) return;
 
-        // Caso 1: Há uma carta selecionada na mão -> coloca IMEDIATAMENTE neste slot!
         if (indiceCartaMaoSelecionada != -1 && indiceCartaMaoSelecionada < duelo.getMaoJogador().size()) {
             Carta carta = duelo.getMaoJogador().get(indiceCartaMaoSelecionada);
             if (carta instanceof CartaMonstro) {
@@ -397,15 +442,20 @@ public class ArenaView extends BorderPane {
                 int idx = indiceCartaMaoSelecionada;
                 indiceCartaMaoSelecionada = -1;
                 ocultarBarraContexto();
+
                 duelo.invocarMonstroNoSlot(idx, slot, posicaoFinal);
                 atualizarTela();
+
+                if (duelo.getCampoMonstrosJogador()[slot] == carta) {
+                    animarInvocacao(slotsMonstroJogador[slot], "#ffd700",
+                            posicaoFinal == Duelo.Posicao.DEFESA ? "DEFESA!" : "INVOCADO!");
+                }
             } else {
-                lblLogEvento.setText("Esta carta é uma Mágica! Clique em uma das 3 Zonas SPELL / TRAP (ou CAMPO).");
+                atualizarTextoLog("Carta Mágica! Clique em SPELL / TRAP ou CAMPO.");
             }
             return;
         }
 
-        // Caso 2: Clicou em um monstro já presente no campo -> seleciona para atacar ou girar posição
         CartaMonstro monstroNoSlot = duelo.getCampoMonstrosJogador()[slot];
         if (monstroNoSlot != null) {
             painelInspetor.exibirCarta(monstroNoSlot);
@@ -426,12 +476,20 @@ public class ArenaView extends BorderPane {
             Carta carta = duelo.getMaoJogador().get(indiceCartaMaoSelecionada);
             if (carta instanceof CartaMagica) {
                 int idx = indiceCartaMaoSelecionada;
+                int lpJogAntes = duelo.getLpJogador();
+                int lpCpuAntes = duelo.getLpCpu();
                 indiceCartaMaoSelecionada = -1;
                 ocultarBarraContexto();
+
                 duelo.ativarMagicaNoSlot(idx, slot, false);
                 atualizarTela();
+
+                if (duelo.getCampoMagicasJogador()[slot] == carta) {
+                    animarInvocacao(slotsMagicaJogador[slot], "#4fd1c5", "MÁGICA ATIVA!");
+                }
+                verificarEAnimarMudancaLp(lpJogAntes, lpCpuAntes);
             } else {
-                lblLogEvento.setText("Esta carta é um Monstro! Clique em uma das 3 Zonas de Monstro destacadas em dourado.");
+                atualizarTextoLog("Monstro! Clique em uma das 3 Zonas de Monstro.");
             }
         }
     }
@@ -439,11 +497,20 @@ public class ArenaView extends BorderPane {
     private void clicarZonaCampoJogador() {
         if (duelo.isDueloEncerrado()) return;
         if (indiceCartaMaoSelecionada != -1 && indiceCartaMaoSelecionada < duelo.getMaoJogador().size()) {
+            Carta carta = duelo.getMaoJogador().get(indiceCartaMaoSelecionada);
             int idx = indiceCartaMaoSelecionada;
+            int lpJogAntes = duelo.getLpJogador();
+            int lpCpuAntes = duelo.getLpCpu();
             indiceCartaMaoSelecionada = -1;
             ocultarBarraContexto();
+
             duelo.ativarMagicaNoSlot(idx, -1, true);
             atualizarTela();
+
+            if (duelo.getMagiaCampoJogador() == carta) {
+                animarInvocacao(slotCampoJogador, "#38b2ac", "CAMPO ATIVO!");
+            }
+            verificarEAnimarMudancaLp(lpJogAntes, lpCpuAntes);
         }
     }
 
@@ -458,10 +525,45 @@ public class ArenaView extends BorderPane {
             int atacante = slotMonstroAtacanteSelecionado;
             slotMonstroAtacanteSelecionado = -1;
             ocultarBarraContexto();
-            if (duelo.atacarComSlot(atacante, slotCpu)) {
-                atualizarTela();
-                animarAtaque(slotsMonstroJogador[atacante], slotsMonstroCpu[slotCpu], -45);
-            }
+            executarAtaqueVisual(atacante, slotCpu);
+        }
+    }
+
+    private void executarAtaqueVisual(int slotAtacante, int slotAlvoCpu) {
+        int lpJogAntes = duelo.getLpJogador();
+        int lpCpuAntes = duelo.getLpCpu();
+        CartaMonstro atacanteAntes = duelo.getCampoMonstrosJogador()[slotAtacante];
+        CartaMonstro alvoAntes = (slotAlvoCpu >= 0) ? duelo.getCampoMonstrosCpu()[slotAlvoCpu] : null;
+
+        if (duelo.atacarComSlot(slotAtacante, slotAlvoCpu)) {
+            atualizarTela();
+
+            Node noAtacante = slotsMonstroJogador[slotAtacante];
+            Node noAlvo = (slotAlvoCpu >= 0) ? slotsMonstroCpu[slotAlvoCpu] : hudCpu;
+            boolean alvoDestruido = (slotAlvoCpu >= 0 && alvoAntes != null && duelo.getCampoMonstrosCpu()[slotAlvoCpu] == null);
+            boolean atacanteDestruido = (atacanteAntes != null && duelo.getCampoMonstrosJogador()[slotAtacante] == null);
+
+            animarAtaqueCompleto(noAtacante, noAlvo, -45, alvoDestruido, atacanteDestruido);
+            verificarEAnimarMudancaLp(lpJogAntes, lpCpuAntes);
+        }
+    }
+
+    private void verificarEAnimarMudancaLp(int lpJogAntes, int lpCpuAntes) {
+        int diffJog = duelo.getLpJogador() - lpJogAntes;
+        int diffCpu = duelo.getLpCpu() - lpCpuAntes;
+
+        if (diffJog < 0) {
+            mostrarPopupFlutuante(hudJogador, diffJog + " LP", "#ff4d4d");
+            animarDanoPlacar(hudJogador, "#3182ce");
+        } else if (diffJog > 0) {
+            mostrarPopupFlutuante(hudJogador, "+" + diffJog + " LP", "#48bb78");
+        }
+
+        if (diffCpu < 0) {
+            mostrarPopupFlutuante(hudCpu, diffCpu + " LP", "#ff4d4d");
+            animarDanoPlacar(hudCpu, "#e53e3e");
+        } else if (diffCpu > 0) {
+            mostrarPopupFlutuante(hudCpu, "+" + diffCpu + " LP", "#48bb78");
         }
     }
 
@@ -474,11 +576,11 @@ public class ArenaView extends BorderPane {
 
         boolean isAtaque = (modoInvocacaoSelecionado == Duelo.Posicao.ATAQUE);
 
-        Button btnModoAtk = new Button(isAtaque ? "⚔ MODO ATAQUE ✓" : "⚔ MODO ATAQUE");
+        Button btnModoAtk = new Button(isAtaque ? "⚔ ATK ✓" : "⚔ ATK");
         btnModoAtk.setStyle(
                 "-fx-background-color: " + (isAtaque ? "#c53030" : "#2d3748") + ";" +
-                        "-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 11px;" +
-                        "-fx-padding: 5 12; -fx-background-radius: 12; -fx-cursor: hand;" +
+                        "-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 10.5px;" +
+                        "-fx-padding: 4 10; -fx-background-radius: 12; -fx-cursor: hand;" +
                         (isAtaque ? "-fx-border-color: #feb2b2; -fx-border-radius: 12;" : "")
         );
         btnModoAtk.setOnAction(e -> {
@@ -487,11 +589,11 @@ public class ArenaView extends BorderPane {
             atualizarTela();
         });
 
-        Button btnModoDef = new Button(!isAtaque ? "🛡 MODO DEFESA ✓" : "🛡 MODO DEFESA");
+        Button btnModoDef = new Button(!isAtaque ? "🛡 DEF ✓" : "🛡 DEF");
         btnModoDef.setStyle(
                 "-fx-background-color: " + (!isAtaque ? "#2b6cb0" : "#2d3748") + ";" +
-                        "-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 11px;" +
-                        "-fx-padding: 5 12; -fx-background-radius: 12; -fx-cursor: hand;" +
+                        "-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 10.5px;" +
+                        "-fx-padding: 4 10; -fx-background-radius: 12; -fx-cursor: hand;" +
                         (!isAtaque ? "-fx-border-color: #90cdf4; -fx-border-radius: 12;" : "")
         );
         btnModoDef.setOnAction(e -> {
@@ -502,7 +604,7 @@ public class ArenaView extends BorderPane {
 
         Button btnCancelar = new Button("✕");
         btnCancelar.setStyle("-fx-background-color: #1a202c; -fx-text-fill: #cbd5e0; -fx-font-weight: bold; " +
-                "-fx-padding: 5 10; -fx-background-radius: 12; -fx-cursor: hand;");
+                "-fx-font-size: 10.5px; -fx-padding: 4 8; -fx-background-radius: 12; -fx-cursor: hand;");
         btnCancelar.setOnAction(e -> {
             indiceCartaMaoSelecionada = -1;
             ocultarBarraContexto();
@@ -517,14 +619,15 @@ public class ArenaView extends BorderPane {
     private void exibirAcoesMonstroEmCampo(int slot) {
         barraAcoesContexto.getChildren().clear();
 
-        Button btnGirarPosicao = new Button("↻ MUDAR POSIÇÃO (" + duelo.getPosicoesJogador()[slot] + ")");
+        Button btnGirarPosicao = new Button("↻ " + duelo.getPosicoesJogador()[slot]);
         btnGirarPosicao.setStyle("-fx-background-color: #2c5282; -fx-text-fill: white; -fx-font-weight: bold; " +
-                "-fx-padding: 5 14; -fx-background-radius: 12; -fx-cursor: hand;");
+                "-fx-font-size: 10.5px; -fx-padding: 4 10; -fx-background-radius: 12; -fx-cursor: hand;");
         btnGirarPosicao.setOnAction(e -> {
             slotMonstroAtacanteSelecionado = -1;
             ocultarBarraContexto();
             duelo.alternarPosicaoSlot(slot);
             atualizarTela();
+            animarInvocacao(slotsMonstroJogador[slot], "#63b3ed", "POSIÇÃO!");
         });
 
         barraAcoesContexto.getChildren().add(btnGirarPosicao);
@@ -533,16 +636,13 @@ public class ArenaView extends BorderPane {
                 && duelo.getPosicoesJogador()[slot] == Duelo.Posicao.ATAQUE
                 && !duelo.getMonstroAtacouJogador()[slot]
                 && duelo.contarMonstrosCpu() == 0) {
-            Button btnAtaqueDireto = new Button("⚔ ATAQUE DIRETO (" + duelo.getAtaqueTotalJogador(slot) + ")");
+            Button btnAtaqueDireto = new Button("⚔ DIRETO (" + duelo.getAtaqueTotalJogador(slot) + ")");
             btnAtaqueDireto.setStyle("-fx-background-color: #e53e3e; -fx-text-fill: white; -fx-font-weight: bold; " +
-                    "-fx-padding: 5 14; -fx-background-radius: 12; -fx-cursor: hand;");
+                    "-fx-font-size: 10.5px; -fx-padding: 4 10; -fx-background-radius: 12; -fx-cursor: hand;");
             btnAtaqueDireto.setOnAction(e -> {
                 slotMonstroAtacanteSelecionado = -1;
                 ocultarBarraContexto();
-                if (duelo.atacarComSlot(slot, -1)) {
-                    atualizarTela();
-                    animarAtaque(slotsMonstroJogador[slot], slotsMonstroCpu[1], -45);
-                }
+                executarAtaqueVisual(slot, -1);
             });
             barraAcoesContexto.getChildren().add(btnAtaqueDireto);
         }
@@ -555,6 +655,11 @@ public class ArenaView extends BorderPane {
         barraAcoesContexto.getChildren().clear();
         barraAcoesContexto.setVisible(false);
         barraAcoesContexto.setManaged(false);
+    }
+
+    private void atualizarTextoLog(String texto) {
+        lblLogEvento.setText(texto);
+        lblLogEvento.setTooltip(new Tooltip(texto));
     }
 
     // =========================================================================
@@ -582,9 +687,9 @@ public class ArenaView extends BorderPane {
 
     private StackPane criarCemiterio(Label lblGy) {
         StackPane gy = new StackPane();
-        gy.setPrefSize(96, 96);
-        gy.setMaxSize(96, 96);
-        Circle anel = new Circle(40);
+        gy.setPrefSize(92, 92);
+        gy.setMaxSize(92, 92);
+        Circle anel = new Circle(38);
         anel.setFill(Color.web("#0b1118", 0.82));
         anel.setStroke(Color.web("#9f7aea", 0.85));
         anel.setStrokeWidth(2.5);
@@ -597,17 +702,17 @@ public class ArenaView extends BorderPane {
 
     private VBox criarCaixaHudDuelista(String nome, Label lblLp, ProgressBar barra, String corDestaque) {
         Label lblNome = new Label(nome);
-        lblNome.setStyle("-fx-text-fill: #cbd5e0; -fx-font-size: 11px; -fx-font-weight: bold;");
+        lblNome.setStyle("-fx-text-fill: #cbd5e0; -fx-font-size: 10.5px; -fx-font-weight: bold;");
 
         Label tagLp = new Label("LP");
-        tagLp.setStyle("-fx-text-fill: #f6e05e; -fx-font-size: 14px; -fx-font-weight: bold;");
+        tagLp.setStyle("-fx-text-fill: #f6e05e; -fx-font-size: 13px; -fx-font-weight: bold;");
 
         HBox linhaValor = new HBox(6, tagLp, lblLp);
         linhaValor.setAlignment(Pos.BASELINE_LEFT);
 
-        VBox box = new VBox(3, lblNome, barra, linhaValor);
+        VBox box = new VBox(2, lblNome, barra, linhaValor);
         box.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        box.setPadding(new Insets(8, 14, 8, 14));
+        box.setPadding(new Insets(6, 12, 6, 12));
         box.setStyle(
                 "-fx-background-color: rgba(11, 18, 28, 0.92);" +
                         "-fx-border-color: " + corDestaque + ";" +
@@ -620,8 +725,8 @@ public class ArenaView extends BorderPane {
 
     private StackPane criarMonteDeckInclinado(Label lblContagem, double angulo) {
         StackPane monte = new StackPane();
-        monte.setPrefSize(96, 116);
-        monte.setMaxSize(96, 116);
+        monte.setPrefSize(84, 104);
+        monte.setMaxSize(84, 104);
         monte.setRotate(angulo);
         monte.setStyle(
                 "-fx-background-color: linear-gradient(to bottom, #4a2016, #1a0b07);" +
@@ -631,7 +736,7 @@ public class ArenaView extends BorderPane {
         monte.setEffect(new DropShadow(14, Color.BLACK));
 
         lblContagem.setAlignment(Pos.CENTER);
-        lblContagem.setStyle("-fx-text-fill: #fefcbf; -fx-font-size: 11px; -fx-font-weight: bold;");
+        lblContagem.setStyle("-fx-text-fill: #fefcbf; -fx-font-size: 10.5px; -fx-font-weight: bold;");
         monte.getChildren().add(lblContagem);
         return monte;
     }
@@ -657,13 +762,13 @@ public class ArenaView extends BorderPane {
         boxMaoCpu.getChildren().clear();
         for (int i = 0; i < duelo.getMaoCpu().size(); i++) {
             StackPane versoCarta = new StackPane();
-            versoCarta.setPrefSize(40, 56);
+            versoCarta.setPrefSize(36, 50);
             versoCarta.setStyle(
                     "-fx-background-color: linear-gradient(to bottom, #4a2016, #1a0b07);" +
                             "-fx-border-color: #d69e2e; -fx-border-width: 1.5; -fx-border-radius: 4; -fx-background-radius: 4;"
             );
             Label simbolo = new Label("✦");
-            simbolo.setStyle("-fx-text-fill: #f6e05e; -fx-font-size: 13px;");
+            simbolo.setStyle("-fx-text-fill: #f6e05e; -fx-font-size: 12px;");
             versoCarta.getChildren().add(simbolo);
             boxMaoCpu.getChildren().add(versoCarta);
         }
@@ -702,10 +807,8 @@ public class ArenaView extends BorderPane {
             slotsMagicaCpu[i].getChildren().clear();
             CartaMagica magCpu = duelo.getCampoMagicasCpu()[i];
             if (magCpu != null) {
-                CartaView mini = new CartaView(magCpu, painelInspetor::exibirCarta);
+                CartaView mini = new CartaView(magCpu, painelInspetor::exibirCarta, 66, 94);
                 mini.setMouseTransparent(true);
-                mini.setScaleX(0.55);
-                mini.setScaleY(0.55);
                 slotsMagicaCpu[i].getChildren().add(mini);
             } else {
                 Label lbl = new Label("SPELL / TRAP");
@@ -759,10 +862,8 @@ public class ArenaView extends BorderPane {
                         "-fx-border-width: " + (destacarCampo ? "3" : "2") + "; -fx-border-radius: 8; -fx-background-radius: 8; -fx-cursor: hand;"
         );
         if (duelo.getMagiaCampoJogador() != null) {
-            CartaView miniCampo = new CartaView(duelo.getMagiaCampoJogador(), painelInspetor::exibirCarta);
+            CartaView miniCampo = new CartaView(duelo.getMagiaCampoJogador(), painelInspetor::exibirCarta, 74, 108);
             miniCampo.setMouseTransparent(true);
-            miniCampo.setScaleX(0.55);
-            miniCampo.setScaleY(0.55);
             slotCampoJogador.getChildren().add(miniCampo);
         } else {
             Label lblC = new Label(destacarCampo ? "ATIVAR\nCAMPO" : "CAMPO");
@@ -783,10 +884,8 @@ public class ArenaView extends BorderPane {
             );
 
             if (magJog != null) {
-                CartaView mini = new CartaView(magJog, painelInspetor::exibirCarta);
+                CartaView mini = new CartaView(magJog, painelInspetor::exibirCarta, 66, 94);
                 mini.setMouseTransparent(true);
-                mini.setScaleX(0.55);
-                mini.setScaleY(0.55);
                 slotsMagicaJogador[i].getChildren().add(mini);
             } else {
                 Label lbl = new Label(slotLivreDestaque ? "ATIVAR\nAQUI" : "SPELL / TRAP");
@@ -797,18 +896,69 @@ public class ArenaView extends BorderPane {
             }
         }
 
-        // Mão do Jogador flutuando na base
+        renderizarMaoJogador();
+
+        boolean podeBatalhar = duelo.podeEntrarEmBatalha();
+        btnAtacar.setDisable(!podeBatalhar);
+        btnAtacar.setOpacity(podeBatalhar ? 1.0 : 0.45);
+        btnAtacar.setText(duelo.getTurnoAtual() == 1 ? "Turno 1\nSem Atk" : "⚔ BATTLE");
+
+        if (duelo.isDueloEncerrado()) {
+            atualizarTextoLog(duelo.verificarVencedor());
+            btnFaseTurno.setText("FIM\nREJOGAR");
+        } else if (indiceCartaMaoSelecionada != -1 && indiceCartaMaoSelecionada < duelo.getMaoJogador().size()) {
+            Carta sel = duelo.getMaoJogador().get(indiceCartaMaoSelecionada);
+            atualizarTextoLog(sel.getNome() + " → clique na zona destacada!");
+            btnFaseTurno.setText("Turn " + duelo.getTurnoAtual() + "\nEnd");
+        } else if (slotMonstroAtacanteSelecionado != -1 && duelo.getCampoMonstrosJogador()[slotMonstroAtacanteSelecionado] != null) {
+            atualizarTextoLog("Atacante: " + duelo.getCampoMonstrosJogador()[slotMonstroAtacanteSelecionado].getNome()
+                    + " → escolha o alvo!");
+            btnFaseTurno.setText("Turn " + duelo.getTurnoAtual() + "\nEnd");
+        } else {
+            atualizarTextoLog(duelo.getUltimoEvento());
+            btnFaseTurno.setText("Turn " + duelo.getTurnoAtual() + "\nEnd");
+        }
+
+        FadeTransition pulsoLog = new FadeTransition(Duration.millis(200), lblLogEvento);
+        pulsoLog.setFromValue(0.55);
+        pulsoLog.setToValue(1.0);
+        pulsoLog.play();
+    }
+
+    private void renderizarMaoJogador() {
+        double alturaCard = calcularAlturaCartaMao();
+        double larguraCard = calcularLarguraCartaMao(alturaCard);
+        ultimaAlturaCartaMao = alturaCard;
+
         boxMaoJogador.getChildren().clear();
         List<Carta> mao = duelo.getMaoJogador();
         for (int i = 0; i < mao.size(); i++) {
             final int indiceCarta = i;
             Carta carta = mao.get(i);
-            CartaView cardMao = new CartaView(carta, painelInspetor::exibirCarta);
+            CartaView cardMao = new CartaView(carta, null, larguraCard, alturaCard);
+            cardMao.setAnimarHoverPadrao(false);
 
-            if (indiceCarta == indiceCartaMaoSelecionada) {
+            boolean selecionada = (indiceCarta == indiceCartaMaoSelecionada);
+            if (selecionada) {
                 cardMao.setTranslateY(-16);
+                cardMao.setViewOrder(-1.0);
                 cardMao.setEffect(new DropShadow(22, Color.web("#ffd700")));
             }
+
+            cardMao.setOnMouseEntered(e -> {
+                cardMao.setScaleX(1.13);
+                cardMao.setScaleY(1.13);
+                cardMao.setTranslateY(selecionada ? -26 : -20);
+                cardMao.setViewOrder(-2.0);
+                painelInspetor.exibirCarta(carta);
+            });
+
+            cardMao.setOnMouseExited(e -> {
+                cardMao.setScaleX(1.0);
+                cardMao.setScaleY(1.0);
+                cardMao.setTranslateY(selecionada ? -16 : 0);
+                cardMao.setViewOrder(selecionada ? -1.0 : 0.0);
+            });
 
             cardMao.setOnMouseClicked(e -> {
                 e.consume();
@@ -827,43 +977,16 @@ public class ArenaView extends BorderPane {
 
             boxMaoJogador.getChildren().add(cardMao);
         }
-
-        boolean podeBatalhar = duelo.podeEntrarEmBatalha();
-        btnAtacar.setDisable(!podeBatalhar);
-        btnAtacar.setOpacity(podeBatalhar ? 1.0 : 0.45);
-        btnAtacar.setText(duelo.getTurnoAtual() == 1 ? "Turno 1\nSem Atk" : "⚔ BATTLE");
-
-        if (duelo.isDueloEncerrado()) {
-            lblLogEvento.setText(duelo.verificarVencedor());
-            btnFaseTurno.setText("FIM\nREJOGAR");
-        } else if (indiceCartaMaoSelecionada != -1 && indiceCartaMaoSelecionada < duelo.getMaoJogador().size()) {
-            Carta sel = duelo.getMaoJogador().get(indiceCartaMaoSelecionada);
-            lblLogEvento.setText("Selecionada: " + sel.getNome() + " (" + modoInvocacaoSelecionado
-                    + ") — Clique no espaço do tabuleiro onde deseja colocá-la!");
-            btnFaseTurno.setText("Turn " + duelo.getTurnoAtual() + "\nEnd");
-        } else if (slotMonstroAtacanteSelecionado != -1 && duelo.getCampoMonstrosJogador()[slotMonstroAtacanteSelecionado] != null) {
-            lblLogEvento.setText("Atacante: " + duelo.getCampoMonstrosJogador()[slotMonstroAtacanteSelecionado].getNome()
-                    + " — Clique no monstro da CPU alvo (ou em ATAQUE DIRETO)!");
-            btnFaseTurno.setText("Turn " + duelo.getTurnoAtual() + "\nEnd");
-        } else {
-            lblLogEvento.setText(duelo.getUltimoEvento());
-            btnFaseTurno.setText("Turn " + duelo.getTurnoAtual() + "\nEnd");
-        }
-
-        FadeTransition pulsoLog = new FadeTransition(Duration.millis(200), lblLogEvento);
-        pulsoLog.setFromValue(0.55);
-        pulsoLog.setToValue(1.0);
-        pulsoLog.play();
     }
 
     private StackPane criarMiniCartaCampo(CartaMonstro monstro, Duelo.Posicao posicao, int atkAtual, int defAtual) {
         StackPane wrapper = new StackPane();
         wrapper.setMouseTransparent(true);
 
-        CartaView miniCard = new CartaView(monstro, painelInspetor::exibirCarta);
+        CartaView miniCard = (posicao == Duelo.Posicao.DEFESA)
+                ? new CartaView(monstro, painelInspetor::exibirCarta, 88, 128)
+                : new CartaView(monstro, painelInspetor::exibirCarta, 96, 140);
         miniCard.setMouseTransparent(true);
-        miniCard.setScaleX(0.68);
-        miniCard.setScaleY(0.68);
 
         if (posicao == Duelo.Posicao.DEFESA) {
             miniCard.setRotate(90);
@@ -875,27 +998,127 @@ public class ArenaView extends BorderPane {
                 "-fx-background-color: rgba(8, 12, 20, 0.92);" +
                         "-fx-text-fill: " + corAtk + ";" +
                         "-fx-font-size: 9px; -fx-font-weight: bold;" +
-                        "-fx-padding: 2 6; -fx-border-color: #d4af37; -fx-border-width: 1; -fx-border-radius: 4; -fx-background-radius: 4;"
+                        "-fx-padding: 1 5; -fx-border-color: #d4af37; -fx-border-width: 1; -fx-border-radius: 4; -fx-background-radius: 4;"
         );
         StackPane.setAlignment(lblPlacar, Pos.BOTTOM_CENTER);
-        StackPane.setMargin(lblPlacar, new Insets(0, 0, 4, 0));
+        StackPane.setMargin(lblPlacar, new Insets(0, 0, 3, 0));
 
         wrapper.getChildren().addAll(miniCard, lblPlacar);
         return wrapper;
     }
 
-    private void animarAtaque(Node atacante, Node alvo, double deslocamentoY) {
+    // =========================================================================
+    // EFEITOS VISUAIS DE INVOCAÇÃO, ATAQUE, DANO E POPUPS FLUTUANTES
+    // =========================================================================
+
+    private void animarInvocacao(StackPane slotAlvo, String corBrilhoHex, String textoBadge) {
+        DropShadow aura = new DropShadow(34, Color.web(corBrilhoHex));
+        slotAlvo.setEffect(aura);
+
+        ScaleTransition impacto = new ScaleTransition(Duration.millis(240), slotAlvo);
+        impacto.setFromX(1.26);
+        impacto.setFromY(1.26);
+        impacto.setToX(1.0);
+        impacto.setToY(1.0);
+        impacto.setOnFinished(e -> slotAlvo.setEffect(null));
+        impacto.play();
+
+        mostrarPopupFlutuante(slotAlvo, textoBadge, corBrilhoHex);
+    }
+
+    private void animarAtaqueCompleto(Node atacante, Node alvo, double deslocamentoY,
+                                      boolean alvoDestruido, boolean atacanteDestruido) {
         TranslateTransition investida = new TranslateTransition(Duration.millis(130), atacante);
         investida.setByY(deslocamentoY);
         investida.setAutoReverse(true);
         investida.setCycleCount(2);
 
-        TranslateTransition tremor = new TranslateTransition(Duration.millis(60), alvo);
-        tremor.setByX(12);
+        investida.setOnFinished(e -> {
+            alvo.setEffect(new DropShadow(32, Color.web("#ff3b3b")));
+
+            TranslateTransition tremor = new TranslateTransition(Duration.millis(55), alvo);
+            tremor.setByX(14);
+            tremor.setAutoReverse(true);
+            tremor.setCycleCount(4);
+            tremor.setOnFinished(ev -> alvo.setEffect(null));
+            tremor.play();
+
+            if (alvoDestruido) {
+                mostrarPopupFlutuante(alvo, "💥 DESTRUÍDO!", "#ff6b6b");
+            } else {
+                mostrarPopupFlutuante(alvo, "⚔ IMPACTO!", "#fbd38d");
+            }
+
+            if (atacanteDestruido) {
+                mostrarPopupFlutuante(atacante, "💥 DESTRUÍDO!", "#ff6b6b");
+            }
+        });
+
+        investida.play();
+    }
+
+    private void animarDanoPlacar(VBox caixaHud, String corOriginal) {
+        caixaHud.setStyle(
+                "-fx-background-color: rgba(120, 18, 18, 0.95);" +
+                        "-fx-border-color: #ff4d4d;" +
+                        "-fx-border-width: 2.5;" +
+                        "-fx-border-radius: 8; -fx-background-radius: 8;"
+        );
+
+        TranslateTransition tremor = new TranslateTransition(Duration.millis(50), caixaHud);
+        tremor.setByX(9);
         tremor.setAutoReverse(true);
         tremor.setCycleCount(4);
+        tremor.setOnFinished(e -> caixaHud.setStyle(
+                "-fx-background-color: rgba(11, 18, 28, 0.92);" +
+                        "-fx-border-color: " + corOriginal + ";" +
+                        "-fx-border-width: 2;" +
+                        "-fx-border-radius: 8; -fx-background-radius: 8;"
+        ));
+        tremor.play();
+    }
 
-        investida.setOnFinished(e -> tremor.play());
-        investida.play();
+    private void mostrarPopupFlutuante(Node alvo, String texto, String corTextoHex) {
+        if (alvo == null || alvo.getScene() == null) return;
+
+        Label popup = new Label(texto);
+        popup.setMouseTransparent(true);
+        popup.setManaged(false);
+        popup.setStyle(
+                "-fx-background-color: rgba(8, 12, 20, 0.92);" +
+                        "-fx-text-fill: " + corTextoHex + ";" +
+                        "-fx-font-size: 14px; -fx-font-weight: bold;" +
+                        "-fx-padding: 4 12;" +
+                        "-fx-border-color: " + corTextoHex + ";" +
+                        "-fx-border-width: 1.5;" +
+                        "-fx-border-radius: 12; -fx-background-radius: 12;"
+        );
+        popup.setEffect(new DropShadow(14, Color.BLACK));
+
+        Bounds boundsCena = alvo.localToScene(alvo.getBoundsInLocal());
+        Bounds boundsPalco = palcoArena.sceneToLocal(boundsCena);
+
+        double x = boundsPalco.getMinX() + (boundsPalco.getWidth() / 2.0) - 52;
+        double y = boundsPalco.getMinY() + (boundsPalco.getHeight() / 2.0) - 16;
+        popup.relocate(x, y);
+
+        palcoArena.getChildren().add(popup);
+
+        TranslateTransition subir = new TranslateTransition(Duration.millis(950), popup);
+        subir.setByY(-46);
+
+        ScaleTransition pop = new ScaleTransition(Duration.millis(220), popup);
+        pop.setFromX(0.65);
+        pop.setFromY(0.65);
+        pop.setToX(1.12);
+        pop.setToY(1.12);
+
+        FadeTransition sumir = new FadeTransition(Duration.millis(950), popup);
+        sumir.setFromValue(1.0);
+        sumir.setToValue(0.0);
+
+        ParallelTransition animacao = new ParallelTransition(subir, pop, sumir);
+        animacao.setOnFinished(e -> palcoArena.getChildren().remove(popup));
+        animacao.play();
     }
 }
