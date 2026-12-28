@@ -2,6 +2,7 @@ package view;
 
 import javafx.animation.FadeTransition;
 import javafx.animation.ParallelTransition;
+import javafx.animation.PauseTransition;
 import javafx.animation.ScaleTransition;
 import javafx.animation.TranslateTransition;
 import javafx.beans.binding.Bindings;
@@ -15,6 +16,7 @@ import javafx.scene.SubScene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.input.MouseButton;
@@ -35,6 +37,7 @@ public class ArenaView extends BorderPane {
     private final Duelo duelo;
     private final List<Carta> cartasCatalogo;
     private final PainelInspetor painelInspetor;
+    private final Runnable aoVoltar;
 
     private final StackPane palcoArena;
 
@@ -48,11 +51,13 @@ public class ArenaView extends BorderPane {
     private final StackPane[] slotsMagicaCpu = new StackPane[3];
     private final StackPane slotCampoCpu;
     private final Label lblGyCpu;
+    private final Circle anelGyCpu;
 
     private final StackPane[] slotsMonstroJogador = new StackPane[3];
     private final StackPane[] slotsMagicaJogador = new StackPane[3];
     private final StackPane slotCampoJogador;
     private final Label lblGyJogador;
+    private final Circle anelGyJogador;
 
     private final Label lblDeckJogadorQtd;
     private final Label lblLogEvento;
@@ -66,19 +71,87 @@ public class ArenaView extends BorderPane {
     private final ProgressBar barraLpJogador;
     private final HBox boxMaoJogador;
 
-    // Estado de seleção interativa do jogador
+    // Overlays de Cemitério e Fim de Duelo
+    private final StackPane overlayCemiterio;
+    private final VBox painelCemiterio;
+    private final Label lblTituloCemiterio;
+    private final FlowPane gridCemiterio;
+
+    private final StackPane overlayFimDuelo;
+
+    // Estado de seleção interativa e fim de duelo
     private int indiceCartaMaoSelecionada = -1;
     private Duelo.Posicao modoInvocacaoSelecionado = Duelo.Posicao.ATAQUE;
     private int slotMonstroAtacanteSelecionado = -1;
     private double ultimaAlturaCartaMao = -1;
+    private boolean fimDueloExibido = false;
+    private PauseTransition timerFimDuelo;
 
     public ArenaView(List<Carta> cartasCatalogo, Runnable aoVoltarCatalogo) {
         this.cartasCatalogo = cartasCatalogo;
+        this.aoVoltar = aoVoltarCatalogo;
         this.duelo = new Duelo();
         this.painelInspetor = new PainelInspetor();
 
         setStyle("-fx-background-color: #070b10;");
         setLeft(painelInspetor);
+
+        // =====================================================================
+        // OVERLAYS (INICIALIZADOS ANTES PARA USO SEGURO NOS LISTENERS)
+        // =====================================================================
+        overlayCemiterio = new StackPane();
+        overlayCemiterio.setStyle("-fx-background-color: rgba(4, 7, 12, 0.80);");
+        overlayCemiterio.setVisible(false);
+        overlayCemiterio.setManaged(false);
+        overlayCemiterio.setOnMouseClicked(e -> fecharOverlayCemiterio());
+
+        lblTituloCemiterio = new Label("CEMITÉRIO");
+        lblTituloCemiterio.setStyle("-fx-text-fill: #e9d8fd; -fx-font-size: 16px; -fx-font-weight: bold;");
+
+        Button btnFecharGy = new Button("✕ Fechar");
+        btnFecharGy.setStyle(
+                "-fx-background-color: #2d3748; -fx-text-fill: #edf2f7; -fx-font-weight: bold; -fx-font-size: 11px;" +
+                        "-fx-padding: 6 12; -fx-background-radius: 8; -fx-border-color: #718096; -fx-border-radius: 8; -fx-cursor: hand;"
+        );
+        btnFecharGy.setOnAction(e -> fecharOverlayCemiterio());
+
+        HBox cabecalhoGy = new HBox(12, lblTituloCemiterio, criarEspaco(), btnFecharGy);
+        cabecalhoGy.setAlignment(Pos.CENTER_LEFT);
+
+        gridCemiterio = new FlowPane(12, 12);
+        gridCemiterio.setPadding(new Insets(12));
+        gridCemiterio.setAlignment(Pos.TOP_CENTER);
+        gridCemiterio.setStyle("-fx-background-color: transparent;");
+
+        ScrollPane scrollCemiterio = new ScrollPane(gridCemiterio);
+        scrollCemiterio.setFitToWidth(true);
+        scrollCemiterio.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scrollCemiterio.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        scrollCemiterio.setPrefHeight(360);
+        scrollCemiterio.setStyle("-fx-background: transparent; -fx-background-color: transparent; -fx-border-color: transparent;");
+
+        Label lblDicaGy = new Label("Passe o mouse sobre uma carta para ver os detalhes no painel à esquerda.");
+        lblDicaGy.setStyle("-fx-text-fill: #a0aec0; -fx-font-size: 11px;");
+
+        painelCemiterio = new VBox(12, cabecalhoGy, scrollCemiterio, lblDicaGy);
+        painelCemiterio.setAlignment(Pos.TOP_CENTER);
+        painelCemiterio.setMaxWidth(680);
+        painelCemiterio.setMaxHeight(470);
+        painelCemiterio.setPadding(new Insets(18, 20, 14, 20));
+        painelCemiterio.setStyle(
+                "-fx-background-color: linear-gradient(to bottom, #161b26, #0d1119);" +
+                        "-fx-border-color: #9f7aea; -fx-border-width: 2.5;" +
+                        "-fx-border-radius: 14; -fx-background-radius: 14;"
+        );
+        painelCemiterio.setEffect(new DropShadow(28, Color.BLACK));
+        painelCemiterio.setOnMouseClicked(e -> e.consume());
+
+        overlayCemiterio.getChildren().add(painelCemiterio);
+
+        overlayFimDuelo = new StackPane();
+        overlayFimDuelo.setStyle("-fx-background-color: rgba(3, 6, 10, 0.84);");
+        overlayFimDuelo.setVisible(false);
+        overlayFimDuelo.setManaged(false);
 
         // =====================================================================
         // CAMADA 1 (FUNDO): PALCO E TABULEIRO 2.5D RESPONSIVO EM SUBSCENE
@@ -107,12 +180,16 @@ public class ArenaView extends BorderPane {
             slotsMagicaCpu[i] = criarZonaCampo("SPELL / TRAP", 124, 106, "rgba(212, 175, 55, 0.45)");
         }
         lblGyCpu = new Label("GY\n0");
+        anelGyCpu = new Circle(38);
+        StackPane gyCpu = criarCemiterio(lblGyCpu, anelGyCpu, "#fc8181",
+                () -> abrirOverlayCemiterio("CEMITÉRIO • CPU", duelo.getCemiterioCpu(), "#fc8181"));
+
         HBox fileiraMagicasCpu = new HBox(16,
                 criarZonaCampo("DECK CPU", 124, 106, "#d4af37"),
                 slotsMagicaCpu[0],
                 slotsMagicaCpu[1],
                 slotsMagicaCpu[2],
-                criarCemiterio(lblGyCpu)
+                gyCpu
         );
         fileiraMagicasCpu.setAlignment(Pos.CENTER);
         fileiraMagicasCpu.setPickOnBounds(false);
@@ -170,12 +247,16 @@ public class ArenaView extends BorderPane {
         }
 
         lblGyJogador = new Label("GY\n0");
+        anelGyJogador = new Circle(38);
+        StackPane gyJogador = criarCemiterio(lblGyJogador, anelGyJogador, "#b794f4",
+                () -> abrirOverlayCemiterio("CEMITÉRIO • JOGADOR", duelo.getCemiterioJogador(), "#b794f4"));
+
         HBox fileiraMonstrosJogador = new HBox(16,
                 slotCampoJogador,
                 slotsMonstroJogador[0],
                 slotsMonstroJogador[1],
                 slotsMonstroJogador[2],
-                criarCemiterio(lblGyJogador)
+                gyJogador
         );
         fileiraMonstrosJogador.setAlignment(Pos.CENTER);
         fileiraMonstrosJogador.setPickOnBounds(false);
@@ -254,11 +335,11 @@ public class ArenaView extends BorderPane {
         );
 
         // --- TOPO ---
-        Button btnVoltar = new Button("← Catálogo");
+        Button btnVoltar = new Button("← Voltar");
         btnVoltar.setStyle("-fx-background-color: rgba(15, 23, 42, 0.88); -fx-text-fill: #e2e8f0; " +
                 "-fx-border-color: #4a5568; -fx-border-radius: 6; -fx-background-radius: 6; " +
                 "-fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 6 12;");
-        btnVoltar.setOnAction(e -> aoVoltarCatalogo.run());
+        btnVoltar.setOnAction(e -> aoVoltar.run());
 
         boxMaoCpu = new HBox(6);
         boxMaoCpu.setAlignment(Pos.CENTER);
@@ -290,14 +371,12 @@ public class ArenaView extends BorderPane {
         );
         btnFaseTurno.setEffect(new DropShadow(18, Color.web("#ecc94b", 0.6)));
         btnFaseTurno.setOnAction(e -> {
-            indiceCartaMaoSelecionada = -1;
-            slotMonstroAtacanteSelecionado = -1;
-            ocultarBarraContexto();
             if (duelo.isDueloEncerrado()) {
-                duelo.iniciarDuelo(cartasCatalogo);
-                atualizarTela();
-                mostrarPopupFlutuante(lblLogEvento, "NOVO DUELO!", "#ffd700");
+                reiniciarDuelo();
             } else {
+                indiceCartaMaoSelecionada = -1;
+                slotMonstroAtacanteSelecionado = -1;
+                ocultarBarraContexto();
                 int lpJogAntes = duelo.getLpJogador();
                 int lpCpuAntes = duelo.getLpCpu();
                 duelo.encerrarTurnoJogador();
@@ -412,11 +491,30 @@ public class ArenaView extends BorderPane {
             }
         });
 
-        palcoArena.getChildren().addAll(subSceneTabuleiro, camadaHud);
+        palcoArena.getChildren().addAll(subSceneTabuleiro, camadaHud, overlayCemiterio, overlayFimDuelo);
         setCenter(palcoArena);
 
         duelo.iniciarDuelo(cartasCatalogo);
         atualizarTela();
+    }
+
+    private void reiniciarDuelo() {
+        if (timerFimDuelo != null) {
+            timerFimDuelo.stop();
+        }
+        fimDueloExibido = false;
+        indiceCartaMaoSelecionada = -1;
+        slotMonstroAtacanteSelecionado = -1;
+        modoInvocacaoSelecionado = Duelo.Posicao.ATAQUE;
+
+        ocultarBarraContexto();
+        fecharOverlayCemiterio();
+        overlayFimDuelo.setVisible(false);
+        overlayFimDuelo.setManaged(false);
+
+        duelo.iniciarDuelo(cartasCatalogo);
+        atualizarTela();
+        mostrarPopupFlutuante(lblLogEvento, "NOVO DUELO!", "#ffd700");
     }
 
     private double calcularAlturaCartaMao() {
@@ -426,6 +524,187 @@ public class ArenaView extends BorderPane {
 
     private double calcularLarguraCartaMao(double altura) {
         return Math.round(altura * 0.686);
+    }
+
+    // =========================================================================
+    // OVERLAY DO CEMITÉRIO (GY)
+    // =========================================================================
+
+    private void abrirOverlayCemiterio(String titulo, List<? extends Carta> cartas, String corDestaque) {
+        lblTituloCemiterio.setText(titulo + " (" + cartas.size() + (cartas.size() == 1 ? " carta)" : " cartas)"));
+        lblTituloCemiterio.setStyle("-fx-text-fill: " + corDestaque + "; -fx-font-size: 16px; -fx-font-weight: bold;");
+        painelCemiterio.setStyle(
+                "-fx-background-color: linear-gradient(to bottom, #161b26, #0d1119);" +
+                        "-fx-border-color: " + corDestaque + "; -fx-border-width: 2.5;" +
+                        "-fx-border-radius: 14; -fx-background-radius: 14;"
+        );
+
+        gridCemiterio.getChildren().clear();
+        if (cartas.isEmpty()) {
+            Label lblVazio = new Label("Nenhuma carta no Cemitério ainda.");
+            lblVazio.setStyle("-fx-text-fill: #a0aec0; -fx-font-size: 14px; -fx-font-weight: bold; -fx-padding: 60 0 0 0;");
+            gridCemiterio.getChildren().add(lblVazio);
+        } else {
+            // Mostra as cartas mais recentes primeiro
+            for (int i = cartas.size() - 1; i >= 0; i--) {
+                Carta carta = cartas.get(i);
+                CartaView cardGy = new CartaView(carta, painelInspetor::exibirCarta, 114, 166);
+                gridCemiterio.getChildren().add(cardGy);
+            }
+        }
+
+        overlayCemiterio.setVisible(true);
+        overlayCemiterio.setManaged(true);
+
+        FadeTransition fade = new FadeTransition(Duration.millis(180), overlayCemiterio);
+        fade.setFromValue(0.0);
+        fade.setToValue(1.0);
+
+        ScaleTransition zoom = new ScaleTransition(Duration.millis(200), painelCemiterio);
+        zoom.setFromX(0.90);
+        zoom.setFromY(0.90);
+        zoom.setToX(1.0);
+        zoom.setToY(1.0);
+
+        new ParallelTransition(fade, zoom).play();
+    }
+
+    private void fecharOverlayCemiterio() {
+        overlayCemiterio.setVisible(false);
+        overlayCemiterio.setManaged(false);
+    }
+
+    // =========================================================================
+    // OVERLAY DE VITÓRIA / DERROTA / EMPATE
+    // =========================================================================
+
+    private void exibirOverlayFimDuelo() {
+        boolean empate = false;
+        boolean jogadorVenceu;
+
+        if (duelo.getLpCpu() <= 0 && duelo.getLpJogador() <= 0) {
+            empate = true;
+            jogadorVenceu = false;
+        } else if (duelo.getLpCpu() <= 0) {
+            jogadorVenceu = true;
+        } else if (duelo.getLpJogador() <= 0) {
+            jogadorVenceu = false;
+        } else {
+            String msg = duelo.verificarVencedor() != null ? duelo.verificarVencedor().toUpperCase() : "";
+            empate = msg.contains("EMPATE");
+            jogadorVenceu = msg.contains("VITÓRIA") || msg.contains("VITORIA")
+                    || msg.contains("VOCÊ VENCEU") || msg.contains("JOGADOR VENCEU") || msg.contains("VENCEU!");
+            if (msg.contains("CPU VENCEU") || msg.contains("DERROTA")) {
+                jogadorVenceu = false;
+            }
+        }
+
+        String corPrincipal = empate ? "#e2e8f0" : (jogadorVenceu ? "#ffd700" : "#ff4d4d");
+        String corFundoGradiente = empate
+                ? "linear-gradient(to bottom, #232b38, #0f141d)"
+                : (jogadorVenceu
+                ? "linear-gradient(to bottom, #2d250f, #111520)"
+                : "linear-gradient(to bottom, #361215, #111218)");
+        String titulo = empate ? "⚖ EMPATE" : (jogadorVenceu ? "♛ VITÓRIA!" : "✖ DERROTA");
+        String textoMotivo = duelo.verificarVencedor() != null ? duelo.verificarVencedor() : "Duelo encerrado.";
+
+        Label lblTitulo = new Label(titulo);
+        lblTitulo.setStyle("-fx-text-fill: " + corPrincipal + "; -fx-font-size: 38px; -fx-font-weight: bold;");
+        lblTitulo.setEffect(new DropShadow(22, Color.web(corPrincipal, 0.55)));
+
+        Label lblMotivo = new Label(textoMotivo);
+        lblMotivo.setWrapText(true);
+        lblMotivo.setAlignment(Pos.CENTER);
+        lblMotivo.setMaxWidth(380);
+        lblMotivo.setStyle("-fx-text-fill: #edf2f7; -fx-font-size: 13px; -fx-font-weight: bold;");
+
+        HBox resumoPlacar = new HBox(12,
+                criarCardResumoFim("SEUS LP", String.valueOf(duelo.getLpJogador()), "#63b3ed"),
+                criarCardResumoFim("LP CPU", String.valueOf(duelo.getLpCpu()), "#fc8181"),
+                criarCardResumoFim("TURNOS", String.valueOf(duelo.getTurnoAtual()), "#f6e05e")
+        );
+        resumoPlacar.setAlignment(Pos.CENTER);
+
+        Button btnRejogar = new Button("⚔ Jogar Novamente");
+        btnRejogar.setPrefWidth(210);
+        btnRejogar.setStyle(
+                "-fx-background-color: " + (jogadorVenceu ? "linear-gradient(to bottom, #ecc94b, #b7791f)" : "linear-gradient(to bottom, #4299e1, #2b6cb0)") + ";" +
+                        "-fx-text-fill: " + (jogadorVenceu ? "#1a202c" : "#ffffff") + ";" +
+                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-padding: 10 18;" +
+                        "-fx-background-radius: 10; -fx-cursor: hand;"
+        );
+        btnRejogar.setOnAction(e -> reiniciarDuelo());
+
+        Button btnVerCampo = new Button("👁 Ver Campo");
+        btnVerCampo.setStyle(
+                "-fx-background-color: #2d3748; -fx-text-fill: #edf2f7; -fx-font-size: 12px; -fx-font-weight: bold;" +
+                        "-fx-padding: 8 14; -fx-background-radius: 10; -fx-border-color: #4a5568; -fx-border-radius: 10; -fx-cursor: hand;"
+        );
+        btnVerCampo.setOnAction(e -> {
+            overlayFimDuelo.setVisible(false);
+            overlayFimDuelo.setManaged(false);
+        });
+
+        Button btnVoltarFim = new Button("← Voltar");
+        btnVoltarFim.setStyle(
+                "-fx-background-color: #1a202c; -fx-text-fill: #cbd5e0; -fx-font-size: 12px; -fx-font-weight: bold;" +
+                        "-fx-padding: 8 14; -fx-background-radius: 10; -fx-border-color: #4a5568; -fx-border-radius: 10; -fx-cursor: hand;"
+        );
+        btnVoltarFim.setOnAction(e -> aoVoltar.run());
+
+        HBox botoesSecundarios = new HBox(10, btnVerCampo, btnVoltarFim);
+        botoesSecundarios.setAlignment(Pos.CENTER);
+
+        VBox caixaFim = new VBox(16, lblTitulo, lblMotivo, resumoPlacar, btnRejogar, botoesSecundarios);
+        caixaFim.setAlignment(Pos.CENTER);
+        caixaFim.setMaxWidth(450);
+        caixaFim.setMaxHeight(Region.USE_PREF_SIZE);
+        caixaFim.setPadding(new Insets(30, 34, 26, 34));
+        caixaFim.setStyle(
+                "-fx-background-color: " + corFundoGradiente + ";" +
+                        "-fx-border-color: " + corPrincipal + "; -fx-border-width: 3;" +
+                        "-fx-border-radius: 18; -fx-background-radius: 18;"
+        );
+        caixaFim.setEffect(new DropShadow(38, Color.BLACK));
+
+        overlayFimDuelo.getChildren().setAll(caixaFim);
+        overlayFimDuelo.setOpacity(0.0);
+        overlayFimDuelo.setVisible(true);
+        overlayFimDuelo.setManaged(true);
+
+        caixaFim.setScaleX(0.78);
+        caixaFim.setScaleY(0.78);
+
+        FadeTransition fade = new FadeTransition(Duration.millis(280), overlayFimDuelo);
+        fade.setFromValue(0.0);
+        fade.setToValue(1.0);
+
+        ScaleTransition zoom = new ScaleTransition(Duration.millis(320), caixaFim);
+        zoom.setFromX(0.78);
+        zoom.setFromY(0.78);
+        zoom.setToX(1.0);
+        zoom.setToY(1.0);
+
+        new ParallelTransition(fade, zoom).play();
+    }
+
+    private VBox criarCardResumoFim(String rotulo, String valor, String corValor) {
+        Label lblRotulo = new Label(rotulo);
+        lblRotulo.setStyle("-fx-text-fill: #a0aec0; -fx-font-size: 10px; -fx-font-weight: bold;");
+
+        Label lblValor = new Label(valor);
+        lblValor.setStyle("-fx-text-fill: " + corValor + "; -fx-font-size: 20px; -fx-font-weight: bold;");
+
+        VBox box = new VBox(2, lblRotulo, lblValor);
+        box.setAlignment(Pos.CENTER);
+        box.setPrefWidth(104);
+        box.setPadding(new Insets(8, 10, 8, 10));
+        box.setStyle(
+                "-fx-background-color: rgba(8, 12, 20, 0.78);" +
+                        "-fx-border-color: rgba(255, 255, 255, 0.14); -fx-border-width: 1;" +
+                        "-fx-border-radius: 8; -fx-background-radius: 8;"
+        );
+        return box;
     }
 
     // =========================================================================
@@ -685,18 +964,39 @@ public class ArenaView extends BorderPane {
         return slot;
     }
 
-    private StackPane criarCemiterio(Label lblGy) {
+    private StackPane criarCemiterio(Label lblGy, Circle anel, String corHover, Runnable aoClicar) {
         StackPane gy = new StackPane();
         gy.setPrefSize(92, 92);
         gy.setMaxSize(92, 92);
-        Circle anel = new Circle(38);
-        anel.setFill(Color.web("#0b1118", 0.82));
-        anel.setStroke(Color.web("#9f7aea", 0.85));
+        gy.setStyle("-fx-cursor: hand;");
+
+        anel.setFill(Color.web("#0b1118", 0.85));
+        anel.setStroke(Color.web("#9f7aea", 0.7));
         anel.setStrokeWidth(2.5);
+        anel.setMouseTransparent(true);
 
         lblGy.setAlignment(Pos.CENTER);
+        lblGy.setMouseTransparent(true);
         lblGy.setStyle("-fx-text-fill: #d6bcfa; -fx-font-size: 11px; -fx-font-weight: bold;");
+
         gy.getChildren().addAll(anel, lblGy);
+
+        gy.setOnMouseEntered(e -> {
+            gy.setScaleX(1.08);
+            gy.setScaleY(1.08);
+            gy.setEffect(new DropShadow(18, Color.web(corHover, 0.85)));
+        });
+        gy.setOnMouseExited(e -> {
+            gy.setScaleX(1.0);
+            gy.setScaleY(1.0);
+            gy.setEffect(null);
+        });
+        gy.setOnMouseClicked(e -> {
+            e.consume();
+            aoClicar.run();
+        });
+
+        Tooltip.install(gy, new Tooltip("Clique para inspecionar o Cemitério (GY)"));
         return gy;
     }
 
@@ -749,14 +1049,20 @@ public class ArenaView extends BorderPane {
 
     private void atualizarTela() {
         lblLpJogador.setText(String.valueOf(duelo.getLpJogador()));
-        barraLpJogador.setProgress(duelo.getLpJogador() / 4000.0);
+        barraLpJogador.setProgress(Math.max(0.0, duelo.getLpJogador() / 4000.0));
 
         lblLpCpu.setText(String.valueOf(duelo.getLpCpu()));
-        barraLpCpu.setProgress(duelo.getLpCpu() / 4000.0);
+        barraLpCpu.setProgress(Math.max(0.0, duelo.getLpCpu() / 4000.0));
 
         lblDeckJogadorQtd.setText("BARALHO\n" + duelo.getBaralho().size());
-        lblGyJogador.setText("GY\n" + duelo.getCemiterioJogador().size());
-        lblGyCpu.setText("GY\n" + duelo.getCemiterioCpu().size());
+
+        int qtdGyJog = duelo.getCemiterioJogador().size();
+        int qtdGyCpu = duelo.getCemiterioCpu().size();
+        lblGyJogador.setText("GY\n" + qtdGyJog);
+        lblGyCpu.setText("GY\n" + qtdGyCpu);
+
+        anelGyJogador.setStroke(Color.web(qtdGyJog > 0 ? "#c4b5fd" : "#9f7aea", qtdGyJog > 0 ? 1.0 : 0.65));
+        anelGyCpu.setStroke(Color.web(qtdGyCpu > 0 ? "#fca5a5" : "#9f7aea", qtdGyCpu > 0 ? 1.0 : 0.65));
 
         // Mão da CPU
         boxMaoCpu.getChildren().clear();
@@ -906,6 +1212,13 @@ public class ArenaView extends BorderPane {
         if (duelo.isDueloEncerrado()) {
             atualizarTextoLog(duelo.verificarVencedor());
             btnFaseTurno.setText("FIM\nREJOGAR");
+            if (!fimDueloExibido) {
+                fimDueloExibido = true;
+                fecharOverlayCemiterio();
+                timerFimDuelo = new PauseTransition(Duration.millis(800));
+                timerFimDuelo.setOnFinished(e -> exibirOverlayFimDuelo());
+                timerFimDuelo.play();
+            }
         } else if (indiceCartaMaoSelecionada != -1 && indiceCartaMaoSelecionada < duelo.getMaoJogador().size()) {
             Carta sel = duelo.getMaoJogador().get(indiceCartaMaoSelecionada);
             atualizarTextoLog(sel.getNome() + " → clique na zona destacada!");
