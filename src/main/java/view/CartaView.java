@@ -9,6 +9,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.Ellipse;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
@@ -23,6 +24,9 @@ import java.util.function.Consumer;
 public class CartaView extends StackPane {
     private static final double LARGURA_PADRAO = 136;
     private static final double ALTURA_PADRAO = 198;
+
+    private static boolean versoCarregado = false;
+    private static Image imagemVersoCache = null;
 
     private final Carta carta;
     private boolean animarHoverPadrao = true;
@@ -74,6 +78,86 @@ public class CartaView extends StackPane {
 
     public void setAnimarHoverPadrao(boolean animarHoverPadrao) {
         this.animarHoverPadrao = animarHoverPadrao;
+    }
+
+    public static StackPane criarVersoCarta(double largura, double altura) {
+        StackPane verso = new StackPane();
+        verso.setPrefSize(largura, altura);
+        verso.setMinSize(largura, altura);
+        verso.setMaxSize(largura, altura);
+
+        double borda = largura < 60 ? 1.5 : 2.2;
+        double raio = Math.max(3, largura * 0.05);
+        double innerW = Math.max(12, largura - (borda * 2));
+        double innerH = Math.max(18, altura - (borda * 2));
+
+        Image imagemVerso = carregarImagemVerso();
+        if (imagemVerso != null) {
+            verso.setStyle(
+                    "-fx-background-color: #1a0d08;" +
+                            "-fx-border-color: #b7791f; -fx-border-width: " + borda + ";" +
+                            "-fx-border-radius: " + raio + "; -fx-background-radius: " + raio + ";"
+            );
+
+            ImageView iv = new ImageView(imagemVerso);
+            iv.setFitWidth(innerW);
+            iv.setFitHeight(innerH);
+            iv.setPreserveRatio(false);
+            iv.setSmooth(true);
+
+            Rectangle clip = new Rectangle(innerW, innerH);
+            clip.setArcWidth(Math.max(3, raio * 1.4));
+            clip.setArcHeight(Math.max(3, raio * 1.4));
+            iv.setClip(clip);
+
+            verso.getChildren().add(iv);
+            return verso;
+        }
+
+        // Fallback clássico inspirado no verso oficial de Yu-Gi-Oh!
+        verso.setStyle(
+                "-fx-background-color: linear-gradient(to bottom right, #6b3416, #3b190b 52%, #220c04);" +
+                        "-fx-border-color: #c69c6d; -fx-border-width: " + borda + ";" +
+                        "-fx-border-radius: " + raio + "; -fx-background-radius: " + raio + ";"
+        );
+
+        Rectangle molduraInterna = new Rectangle(innerW * 0.84, innerH * 0.88);
+        molduraInterna.setFill(Color.web("#7a3a18", 0.55));
+        molduraInterna.setStroke(Color.web("#d69e2e", 0.50));
+        molduraInterna.setStrokeWidth(Math.max(0.8, largura * 0.015));
+        molduraInterna.setArcWidth(2);
+        molduraInterna.setArcHeight(2);
+
+        Ellipse elipseExterna = new Ellipse(innerW * 0.30, innerH * 0.34);
+        elipseExterna.setFill(Color.web("#140905", 0.92));
+        elipseExterna.setStroke(Color.web("#a0522d", 0.75));
+        elipseExterna.setStrokeWidth(Math.max(0.8, largura * 0.016));
+
+        Ellipse elipseInterna = new Ellipse(innerW * 0.16, innerH * 0.21);
+        elipseInterna.setFill(Color.web("#050302"));
+
+        verso.getChildren().addAll(molduraInterna, elipseExterna, elipseInterna);
+        return verso;
+    }
+
+    private static Image carregarImagemVerso() {
+        if (versoCarregado) {
+            return imagemVersoCache;
+        }
+        versoCarregado = true;
+
+        String[] nomes = {"verso", "VERSO", "card_back", "CARD_BACK"};
+        String[] extensoes = {".png", ".jpg", ".jpeg"};
+        for (String nome : nomes) {
+            for (String ext : extensoes) {
+                InputStream stream = CartaView.class.getResourceAsStream("/imagens/" + nome + ext);
+                if (stream != null) {
+                    imagemVersoCache = new Image(stream);
+                    return imagemVersoCache;
+                }
+            }
+        }
+        return null;
     }
 
     private void montarCartaCompleta(Image imagemReal, double largura, double altura) {
