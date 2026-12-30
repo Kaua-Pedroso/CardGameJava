@@ -19,12 +19,13 @@ public class MasterDuelApp extends Application {
         this.cartas = cartaDAO.listarTodas();
 
         MenuInicialView menu = new MenuInicialView(cartas, this::abrirArena);
-        this.cenaPrincipal = new Scene(menu, 1280, 760);
+        this.cenaPrincipal = new Scene(menu, 1200, 640);
 
         stage.setTitle("CardGameJava - Master Duel Edition");
         stage.setMinWidth(1024);
-        stage.setMinHeight(680);
+        stage.setMinHeight(600);
         stage.setScene(cenaPrincipal);
+        stage.setMaximized(true); // ocupa a área útil, sem passar da tela
         stage.show();
     }
 

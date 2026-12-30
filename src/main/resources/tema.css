@@ -1,0 +1,37 @@
+/* Fundo por trás da arte da arena */
+.cenario {
+    -fx-background-color: #1a1108;
+}
+
+/* As zonas ficam transparentes: o ladrilho vem da arte da arena */
+.zona {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 3;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-cursor: hand;
+}
+
+.gravura {
+    visibility: hidden;
+}
+
+.zona:hover {
+    -fx-border-color: #5ff5e1;
+    -fx-effect: dropshadow(gaussian, #3fd9c8, 16, 0.4, 0, 0);
+}
+
+/* Onde dá para jogar ou atacar */
+.zona-destaque {
+    -fx-background-color: rgba(255, 232, 102, 0.28);
+    -fx-border-color: #fff3a0;
+    -fx-effect: dropshadow(gaussian, #ffe866, 24, 0.6, 0, 0);
+}
+
+/* Monstro selecionado para atacar */
+.zona-atacante {
+    -fx-background-color: rgba(255, 77, 61, 0.28);
+    -fx-border-color: #ff5a4d;
+    -fx-effect: dropshadow(gaussian, #ff4d3d, 24, 0.6, 0, 0);
+}
